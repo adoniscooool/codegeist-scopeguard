@@ -1,0 +1,38 @@
+modules:
+  jira:issuePanel:
+    - key: scopeguard-issue
+      title: ScopeGuard
+      icon: resource:scopeguard-ui;icon.svg
+      resource: scopeguard-ui
+      resolver:
+        function: scopeguard-resolver
+  confluence:contentBylineItem:
+    - key: scopeguard-prd
+      viewportContainer: modal
+      viewportSize: large
+      title: ScopeGuard
+      icon: resource:scopeguard-ui;icon.svg
+      resource: scopeguard-ui
+      resolver:
+        function: scopeguard-resolver
+  function:
+    - key: scopeguard-resolver
+      handler: index.handler
+resources:
+  - key: scopeguard-ui
+    path: static/scopeguard
+permissions:
+  scopes:
+    - read:jira-work
+    - read:confluence-content.summary
+    - storage:app
+app:
+  # Local template ID. Replace it with the ID assigned by forge register.
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  runtime:
+    name: nodejs22.x

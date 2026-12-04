@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScopeGuard for Jira &amp; Confluence</title>
+  <style>
+:root {
+  color-scheme: light;
+  --ink: #182944;
+  --muted: #455772;
+  --paper: #f2f5fa;
+  --surface: #fff;
+  --line: #bdc9da;
+  --accent: #1956c9;
+  --accent-soft: #e7efff;
+  font: 15px/1.55 system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 1120px; margin: auto; padding: clamp(16px, 4vw, 44px); }
+.intro { padding-bottom: 18px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 48px); letter-spacing: -.045em; line-height: 1.15; }
+h2 { font-size: 1.2rem; margin-bottom: 12px; }
+h3 { font-size: 1rem; }
+p { color: var(--muted); margin-top: 6px; }
+main > section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(14px, 3vw, 26px); margin-bottom: 16px; }
+.scenario-grid, .toolbar, #forge-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.scenario-grid button { flex: 1 1 145px; text-align: left; }
+.scenario-grid small { display: block; color: var(--muted); font-weight: normal; }
+button, input, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+button { cursor: pointer; padding: 8px 12px; font-weight: 650; }
+button:hover, button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+button:disabled { cursor: wait; opacity: .65; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label { display: block; font-weight: 650; min-width: 0; }
+label .optional { color: var(--muted); font-weight: 400; }
+input, textarea { display: block; width: 100%; padding: 8px 10px; margin: 4px 0 0; font-weight: 400; }
+textarea { resize: vertical; min-height: 168px; font-family: ui-monospace, monospace; font-size: .88rem; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0; }
+.primary { color: white; background: var(--accent); border-color: var(--accent); }
+.primary:hover { background: #1247ad; }
+.link { display: block; margin-top: 8px; color: var(--accent); text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+#status:empty, #copy-status:empty { display: none; }
+.result-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.score { display: flex; align-items: center; gap: 8px; }
+.score strong { font-size: 1.35rem; }
+#level, .points { border-radius: 4px; padding: 2px 7px; background: var(--accent-soft); color: #164294; font-size: .85rem; }
+#level[data-level="high"] { color: #8a241c; background: #ffebe8; }
+#level[data-level="medium"] { color: #684000; background: #fff2d6; }
+#level[data-level="clear"] { color: #155938; background: #e1f4e9; }
+.finding { margin-bottom: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 6px; }
+.finding h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.evidence { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--line); background: var(--paper); overflow-wrap: anywhere; }
+.meta { color: var(--muted); font-size: .83rem; }
+blockquote { margin: 2px 0 0; white-space: pre-wrap; }
+#results > section { margin-top: 20px; }
+#results textarea { min-height: 100px; margin-bottom: 6px; }
+@media (max-width: 620px) { .columns { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>ScopeGuard</h1>
+      <p>Compare approved Confluence requirements with the work described in Jira.</p>
+    </header>
+    <section id="examples" aria-labelledby="examples-title" hidden>
+      <h2 id="examples-title">Try a scenario</h2>
+      <div id="scenarios" class="scenario-grid"></div>
+    </section>
+    <section aria-labelledby="documents-title">
+      <h2 id="documents-title">Source documents</h2>
+      <div class="toolbar">
+        <label>Jira issue key <input id="issue-key" autocomplete="off" placeholder="BILL-184" maxlength="56"></label>
+        <div id="forge-tools" hidden>
+          <label>Acceptance criteria field ID <span class="optional">(optional)</span>
+            <input id="acceptance-field" autocomplete="off" placeholder="customfield_10200" maxlength="24">
+          </label>
+          <button type="button" id="load-issue">Load Jira issue</button>
+        </div>
+      </div>
+      <p id="source">Paste the approved PRD text. Put headings such as “Approved scope”, “Timeline”, and “Acceptance criteria” on their own lines.</p>
+      <div id="links"></div>
+      <div class="columns">
+        <label>Confluence PRD
+          <textarea id="prd" spellcheck="false" maxlength="40000" placeholder="Paste the approved requirements"></textarea>
+        </label>
+        <label>Jira description and acceptance criteria
+          <textarea id="jira" spellcheck="false" maxlength="40000" placeholder="Paste the issue text or load it from Jira"></textarea>
+        </label>
+      </div>
+      <button type="button" id="analyze" class="primary">Analyze drift</button>
+      <p id="status" role="status"></p>
+    </section>
+    <section id="results" aria-labelledby="results-title" hidden>
+      <div class="result-top">
+        <h2 id="results-title">Review findings</h2>
+        <div class="score"><strong id="score"></strong> <span id="level"></span></div>
+      </div>
+      <div id="findings"></div>
+      <section aria-labelledby="drafts-title">
+        <h2 id="drafts-title">Change drafts</h2>
+        <p>Copy either draft, then paste it into Jira or Confluence for review.</p>
+        <div class="columns">
+          <div>
+            <label>Jira scope-change comment <textarea id="comment" readonly></textarea></label>
+            <button type="button" id="copy-comment">Copy Jira comment</button>
+          </div>
+          <div>
+            <label>Confluence change-log table <textarea id="table" readonly></textarea></label>
+            <button type="button" id="copy-table">Copy change-log table</button>
+          </div>
+        </div>
+        <p id="copy-status" role="status"></p>
+      </section>
+    </section>
+  </main>
+  <script>
+(() => {
+  // src/engine/constraints.js
+  var datePattern = /\b(\d{4}-\d{2}-\d{2})\b/;
+  var milestoneWords = /\b(?:due|deadline|ship|launch|release|rollout|deploy|delivery|deliver|by|before|no later than)\b/i;
+  function dateFor(line) {
+    if (!["timeline", "deadlines"].includes(line.section) && !milestoneWords.test(line.quote)) return null;
+    const date = datePattern.exec(line.quote)?.[1];
+    if (!date) return null;
+    const stamp = Date.parse(date);
+    return Number.isFinite(stamp) && new Date(stamp).toISOString().startsWith(date) ? date : null;
+  }
+  function milestone(line) {
+    return line.quote.toLowerCase().replace(datePattern, "").replace(
+      /\b(?:the|must|shall|should|will|due|deadline|date|on|by|before|no later than)\b/g,
+      ""
+    ).match(/[a-z]+/g)?.join(" ") ?? "";
+  }
+  function compareDates(ticket, baseline) {
+    const date = dateFor(ticket);
+    if (!date) return null;
+    const key = milestone(ticket);
+    const candidates = baseline.filter((line) => dateFor(line) && milestone(line) === key);
+    return candidates.length === 1 && date < dateFor(candidates[0]) ? candidates[0] : null;
+  }
+  var units = {
+    ms: ["time", 1],
+    millisecond: ["time", 1],
+    milliseconds: ["time", 1],
+    second: ["time", 1e3],
+    seconds: ["time", 1e3],
+    s: ["time", 1e3],
+    minute: ["time", 6e4],
+    minutes: ["time", 6e4],
+    hour: ["time", 36e5],
+    hours: ["time", 36e5],
+    day: ["time", 864e5],
+    days: ["time", 864e5],
+    kb: ["size", 1e3],
+    mb: ["size", 1e6],
+    gb: ["size", 1e9],
+    "%": ["percent", 1],
+    percent: ["percent", 1]
+  };
+  var operators = "no more than|no less than|at most|at least|up to|less than|more than|greater than|maximum of|minimum of|maximum|minimum|under|over|exactly";
+  var constraintPattern = new RegExp(
+    `(?:\\b(?:${operators})\\s+|(?:<=|>=|≤|≥|<|>|=)\\s*)?\\b(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)\\s*(${Object.keys(units).filter((unit) => unit !== "%").sort((a, b) => b.length - a.length).join("|")}|%|[a-z]{2,})(?![\\w-])`,
+    "gi"
+  );
+  function constraint(line) {
+    if (/\b(?:about|around|approximately|roughly|between|from)\b|\d\s*[-–]\s*\d|\d\s+to\s+\d/i.test(line.quote)) return null;
+    const matches = [...line.quote.matchAll(constraintPattern)];
+    if (matches.length !== 1) return null;
+    const [raw, amount, unit] = matches[0];
+    if (/[-−]$/.test(line.quote.slice(0, matches[0].index))) return null;
+    const token = unit.toLowerCase();
+    const [dimension, factor] = units[token] || [token.replace(/s$/, ""), 1];
+    const value = Number(amount.replaceAll(",", "")) * factor;
+    if (!Number.isFinite(value)) return null;
+    const operator = raw.slice(0, raw.indexOf(amount)).trim().toLowerCase();
+    const prefix = line.quote.slice(0, matches[0].index);
+    const metric = (prefix + " " + line.quote.slice(matches[0].index + raw.length)).trim();
+    if (!operator && !units[token] && !/[:=]\s*$/.test(prefix)) return null;
+    if (/^(?:no more than|at most|up to|maximum(?: of)?|<=|≤)$/.test(operator)) return { dimension, metric, low: -Infinity, high: value };
+    if (/^(?:less than|under|<)$/.test(operator)) return { dimension, metric, low: -Infinity, high: value, openHigh: true };
+    if (/^(?:no less than|at least|minimum(?: of)?|>=|≥)$/.test(operator)) return { dimension, metric, low: value, high: Infinity };
+    if (/^(?:more than|greater than|over|>)$/.test(operator)) return { dimension, metric, low: value, high: Infinity, openLow: true };
+    return { dimension, metric, low: value, high: value };
+  }
+  function disjoint(a, b) {
+    return a.high < b.low || b.high < a.low || a.high === b.low && (a.openHigh || b.openLow) || b.high === a.low && (b.openHigh || a.openLow);
+  }
+  function conflictingConstraint(ticket, baseline, similarity) {
+    const current = constraint(ticket);
+    if (!current) return null;
+    const candidates = baseline.flatMap((line) => {
+      const approved = constraint(line);
+      if (!approved || approved.dimension !== current.dimension) return [];
+      const confidence = similarity(approved.metric, current.metric);
+      return confidence >= 0.72 ? [{ approved, line, confidence }] : [];
+    }).sort((a, b) => b.confidence - a.confidence);
+    const best = candidates[0];
+    if (!best || candidates[1]?.confidence === best.confidence && candidates.some((candidate) => candidate.confidence === best.confidence && !disjoint(candidate.approved, current))) return null;
+    return disjoint(best.approved, current) ? best.line : null;
+  }
+
+  // src/engine/rules.js
+  var weights = Object.freeze({
+    added_deliverable: 25,
+    tightened_deadline: 25,
+    numeric_conflict: 30,
+    opposite_requirement: 30,
+    missing_criterion: 20,
+    ambiguous_wording: 10
+  });
+  var labels = Object.freeze({
+    added_deliverable: "Potential unapproved deliverable",
+    tightened_deadline: "Tightened deadline",
+    numeric_conflict: "Conflicting numeric constraint",
+    opposite_requirement: "Opposite acceptance requirements",
+    missing_criterion: "Missing acceptance criterion",
+    ambiguous_wording: "Ambiguous wording"
+  });
+
+  // src/engine/artifacts.js
+  function describe(span) {
+    if (span.role === "empty_document") return "Empty document [0, 0)";
+    const role = { quote: "", scope_context: "Scope context ", absence_context: "Absence context " }[span.role];
+    return `${role}[${span.start}, ${span.end}) “${span.quote}”`;
+  }
+  var cell = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("|", "&#124;").replace(/[\r\n]+/g, " ");
+  function createArtifacts(result, issueKey = "Jira issue") {
+    const summary = `ScopeGuard review for ${issueKey} · ${result.level} risk (${result.score}/100)`;
+    const rows = result.findings.map((finding) => [
+      labels[finding.type],
+      String(finding.weight),
+      describe(finding.prd),
+      describe(finding.jira),
+      finding.message
+    ]);
+    const jiraComment = [
+      summary,
+      ...rows.length ? rows.flatMap(([type, weight, prd, jira, message]) => [
+        "",
+        `${type} (+${weight})`,
+        message,
+        `PRD: ${prd}`,
+        `Jira: ${jira}`
+      ]) : ["", "No supported drift patterns were detected."],
+      ...rows.length ? ["", "Please confirm which changes are approved and update the PRD or issue criteria."] : []
+    ].join("\n");
+    const headers = ["Finding", "Risk points", "PRD evidence", "Jira evidence", "Review note"];
+    const tableRows = rows.length ? rows : [["No supported drift patterns detected", "0", "", "", ""]];
+    const confluenceTable = [
+      summary,
+      "",
+      `| ${headers.join(" | ")} |`,
+      "| --- | --- | --- | --- | --- |",
+      ...tableRows.map((row) => `| ${row.map(cell).join(" | ")} |`)
+    ].join("\n");
+    return { jiraComment, confluenceTable, headers, tableRows };
+  }
+
+  // src/engine/index.js
+  var sectionKind = /^(?:(?:jira|prd)\s+)?(acceptance criteria|definition of done|out of scope|non-goals|approved scope|in scope|scope|deliverables|requirements|constraints|timeline|deadlines|description)$/i;
+  var filler = new Set("a an the must should shall will to of at be by on for and or is are with within than no not exactly least most per under over less more maximum minimum before after as this that from in support add include implement deliver build provide enable create generate ship launch release deploy export at most maximum minimum greater exactly about around approximately roughly ensure require".split(" "));
+  function keywords(value) {
+    return new Set((value.toLowerCase().match(/[\p{L}]+/gu) || []).filter((word) => !filler.has(word) && !["ms", "seconds", "minutes", "hours", "days", "mb", "gb", "kb", "bps"].includes(word)).map((word) => word.length > 4 ? word.replace(/s$/, "") : word));
+  }
+  function createSimilarity() {
+    const cache = /* @__PURE__ */ new Map();
+    function lookup(value) {
+      if (!cache.has(value)) cache.set(value, keywords(value));
+      return cache.get(value);
+    }
+    return (left, right) => {
+      const a = lookup(left);
+      const b = lookup(right);
+      let shared = 0;
+      for (const word of a) if (b.has(word)) shared++;
+      return shared ? 2 * shared / (a.size + b.size) : 0;
+    };
+  }
+  function sourceLines(source) {
+    let section = "description";
+    return Array.from(source.matchAll(/[^\r\n]+/g), (match) => {
+      const quote = match[0].trim();
+      const start = match.index + match[0].indexOf(quote);
+      return { start, end: start + quote.length, quote };
+    }).filter((line) => line.quote).map((line) => {
+      const heading = /^(?:#{1,6}\s+)(.+)$/.exec(line.quote);
+      const title = (heading?.[1] ?? line.quote).replace(/:\s*$/, "");
+      const known = sectionKind.exec(title);
+      if (known || heading) section = known?.[1].toLowerCase() ?? "other";
+      return { ...line, section, heading: Boolean(known || heading) };
+    });
+  }
+  function evidence(line, role = "quote") {
+    return { start: line?.start ?? 0, end: line?.end ?? 0, quote: line?.quote ?? "", role: line ? role : "empty_document" };
+  }
+  var criteria = (line) => ["acceptance criteria", "definition of done"].includes(line.section);
+  var excluded = (line) => ["out of scope", "non-goals"].includes(line.section);
+  var deliverable = /^(?:[-*•]\s+|\d+[.)]\s+)?(?:(?:the (?:app|system|service|team) (?:must|shall|will))\s+)?(?:add|include|implement|deliver|build|provide|enable|create|generate|support|ship|export|send|publish|allow)\b/i;
+  var vague = /\b(?:as soon as possible|as needed|where possible|when feasible|if practical|if possible|reasonable|user-friendly|fast enough|performant|quickly|seamless|TBD|ASAP)\b/i;
+  function analyze({ prd, jira }) {
+    if (typeof prd !== "string" || typeof jira !== "string") throw new TypeError("Both documents must be strings.");
+    if (prd.length > 4e4 || jira.length > 4e4) throw new RangeError("Each document must be at most 40,000 characters.");
+    const prdLines = sourceLines(prd);
+    const jiraLines = sourceLines(jira);
+    const baseline = prdLines.filter((line) => !line.heading && !excluded(line));
+    const exclusions = prdLines.filter((line) => !line.heading && excluded(line));
+    const ticket = jiraLines.filter((line) => !line.heading && !excluded(line));
+    if (prdLines.length > 400 || jiraLines.length > 400) throw new RangeError("Each document must have at most 400 nonblank lines.");
+    const findings = [];
+    const similarity = createSimilarity();
+    function bestMatch(line, candidates) {
+      let best = null;
+      let bestScore = 0;
+      for (const candidate of candidates) {
+        const score2 = similarity(line.quote, candidate.quote);
+        if (score2 > bestScore) {
+          best = candidate;
+          bestScore = score2;
+        }
+      }
+      return best;
+    }
+    function add(type, message, prdLine, jiraLine, prdRole, jiraRole) {
+      findings.push({ type, message, weight: weights[type], prd: evidence(prdLine, prdRole), jira: evidence(jiraLine, jiraRole) });
+    }
+    for (const line of ticket) {
+      const match = bestMatch(line, baseline);
+      const sameTopic = match && similarity(match.quote, line.quote) >= 0.5;
+      const exclusion = bestMatch(line, exclusions);
+      const explicitlyExcluded = exclusion && similarity(exclusion.quote, line.quote) >= 0.66;
+      if (deliverable.test(line.quote) && (explicitlyExcluded || !sameTopic && baseline.length)) {
+        add(
+          "added_deliverable",
+          explicitlyExcluded ? "Jira introduces work that the PRD lists out of scope." : "Jira introduces a deliverable with no matching PRD line.",
+          explicitlyExcluded ? exclusion : match || prdLines.find((row) => row.heading) || baseline[0],
+          line,
+          explicitlyExcluded ? "quote" : "scope_context"
+        );
+      }
+      const dateMatch = compareDates(line, baseline);
+      if (dateMatch) {
+        add("tightened_deadline", "Jira requests an earlier date for the matched milestone.", dateMatch, line);
+      }
+      const conflict = conflictingConstraint(line, baseline, similarity);
+      if (conflict) {
+        add("numeric_conflict", "The matched numeric constraints admit no common value.", conflict, line);
+      }
+      if (vague.test(line.quote) && !/^\s*(?:[-*•]\s+)?(?:https?:\/\/|Confluence PRD:)/i.test(line.quote)) {
+        add(
+          "ambiguous_wording",
+          "The Jira wording leaves completion open to interpretation.",
+          match || prdLines[0],
+          line,
+          sameTopic ? "quote" : "scope_context"
+        );
+      }
+    }
+    for (const line of baseline.filter((row) => vague.test(row.quote))) {
+      const match = bestMatch(line, ticket);
+      if (match && vague.test(match.quote) && similarity(match.quote, line.quote) >= 0.5) continue;
+      add(
+        "ambiguous_wording",
+        "The PRD wording leaves completion open to interpretation.",
+        line,
+        match || jiraLines[0],
+        "quote",
+        match ? "quote" : "scope_context"
+      );
+    }
+    const ticketCriteria = ticket.filter(criteria);
+    for (const line of baseline.filter(criteria)) {
+      const match = bestMatch(line, ticketCriteria);
+      if (match && similarity(match.quote, line.quote) >= 0.66) {
+        const obligation = /\b(?:must|shall)(\s+not)?\b/i;
+        const approved = obligation.exec(line.quote);
+        const current = obligation.exec(match.quote);
+        if (approved && current && Boolean(approved[1]) !== Boolean(current[1]) && similarity(line.quote, match.quote) === 1 && !/[0-9]/.test(line.quote + match.quote)) {
+          add("opposite_requirement", "The PRD and Jira explicitly require and prohibit the same behavior.", line, match);
+        }
+        continue;
+      }
+      const context = match || jiraLines.find((row) => row.heading && criteria(row)) || bestMatch(line, ticket) || jiraLines[0];
+      add(
+        "missing_criterion",
+        "No matching criterion appears in the Jira acceptance criteria section.",
+        line,
+        context,
+        "quote",
+        "absence_context"
+      );
+    }
+    const score = Math.min(100, findings.reduce((sum, finding) => sum + finding.weight, 0));
+    return { score, level: score >= 60 ? "High" : score >= 25 ? "Medium" : score ? "Low" : "Clear", findings };
+  }
+
+  // src/engine/scenarios.js
+  var scenarios = [
+    {
+      key: "BILL-184",
+      title: "Invoice export",
+      focus: "Scope creep",
+      prd: "# Approved scope\n- Export invoices as CSV.\n# Out of scope\n- Scheduled email delivery.\n# Acceptance criteria\n- CSV contains invoice ID, date, and amount.",
+      jira: "# Description\n- Export invoices as CSV.\n- Add scheduled email delivery.\n# Acceptance criteria\n- CSV contains invoice ID, date, and amount.",
+      expected: ["added_deliverable"],
+      score: 25
+    },
+    {
+      key: "MOB-73",
+      title: "Mobile onboarding",
+      focus: "Deadline moved",
+      prd: "# Timeline\nMobile rollout due 2026-12-18.\n# Acceptance criteria\n- Returning users skip the signup tour.",
+      jira: "# Description\nMobile rollout due 2026-12-11.\n# Acceptance criteria\n- Returning users skip the signup tour.",
+      expected: ["tightened_deadline"],
+      score: 25
+    },
+    {
+      key: "OPS-267",
+      title: "Audit retention",
+      focus: "Numeric conflict",
+      prd: "# Acceptance criteria\n- Audit retention must be at least 90 days.\n- Administrators can download audit events.",
+      jira: "# Acceptance criteria\n- Audit retention must be at most 30 days.\n- Administrators can download audit events.",
+      expected: ["numeric_conflict"],
+      score: 30
+    },
+    {
+      key: "PAY-92",
+      title: "Refund workflow",
+      focus: "Missing criterion",
+      prd: "# Acceptance criteria\n- Mark refunded orders as closed.\n- Notify the customer by email after refunds.",
+      jira: "# Description\nRefunds appear in order history.\n# Acceptance criteria\n- Mark refunded orders as closed.",
+      expected: ["missing_criterion"],
+      score: 20
+    },
+    {
+      key: "SRCH-41",
+      title: "Catalog search",
+      focus: "Combined drift",
+      prd: "# Approved scope\n- Build catalog search.\n# Out of scope\n- Personalized product ranking.\n# Acceptance criteria\n- Search latency must be at most 300 ms.\n- Keyboard users can select search results.",
+      jira: "# Description\n- Build catalog search.\n- Add personalized product ranking.\n# Acceptance criteria\n- Search latency must be at least 1 second.\n- Search should feel fast enough.",
+      expected: ["added_deliverable", "numeric_conflict", "ambiguous_wording", "missing_criterion"],
+      score: 85
+    }
+  ];
+
+  // src/frontend/app.js
+  var byId = (id) => document.getElementById(id);
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== void 0) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  var sourceRole = {
+    quote: "Evidence",
+    scope_context: "Related scope context",
+    absence_context: "Context for missing criterion",
+    empty_document: "Source is empty"
+  };
+  function evidenceBlock(name, span) {
+    const block = el("div", void 0, "evidence");
+    block.append(el("div", `${name} · ${sourceRole[span.role]} · [${span.start}, ${span.end})`, "meta"));
+    if (span.quote) block.append(el("blockquote", span.quote));
+    return block;
+  }
+  function htmlTable(artifacts) {
+    const table = el("table");
+    const head = el("thead");
+    const header = el("tr");
+    header.append(...artifacts.headers.map((name) => el("th", name)));
+    head.append(header);
+    const body = el("tbody");
+    for (const values of artifacts.tableRows) {
+      const row = el("tr");
+      row.append(...values.map((value) => el("td", value)));
+      body.append(row);
+    }
+    table.append(head, body);
+    return table.outerHTML;
+  }
+  async function copyArtifact(text, html) {
+    try {
+      if (html && navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+        await navigator.clipboard.write([new ClipboardItem({
+          "text/plain": new Blob([text], { type: "text/plain" }),
+          "text/html": new Blob([html], { type: "text/html" })
+        })]);
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+      return true;
+    } catch {
+      try {
+        return document.execCommand("copy");
+      } catch {
+        return false;
+      }
+    }
+  }
+  function mount({ compare, loadIssue, context, openLink, scenarios: scenarios2 = [] }) {
+    const prd = byId("prd");
+    const jira = byId("jira");
+    const key = byId("issue-key");
+    const run = byId("analyze");
+    const results = byId("results");
+    const status = byId("status");
+    const scenarioList = byId("scenarios");
+    const editorInputs = [prd, jira, key];
+    let revision = 0;
+    function invalidate(message = "") {
+      revision++;
+      results.hidden = true;
+      status.textContent = message;
+    }
+    for (const input of editorInputs) input.addEventListener("input", () => {
+      invalidate("Sources changed. Run analysis to refresh the results.");
+      for (const button of scenarioList.children) button.setAttribute("aria-pressed", "false");
+    });
+    function render({ result, artifacts }) {
+      byId("score").textContent = `${result.score}/100`;
+      byId("level").textContent = `${result.level} risk`;
+      byId("level").dataset.level = result.level.toLowerCase();
+      const findings = byId("findings");
+      findings.replaceChildren();
+      if (!result.findings.length) findings.append(el("p", "No supported drift patterns were detected."));
+      for (const finding of result.findings) {
+        const card = el("article", void 0, "finding");
+        const heading = el("h3", labels[finding.type]);
+        heading.append(el("span", `+${finding.weight}`, "points"));
+        card.append(
+          heading,
+          el("p", finding.message),
+          evidenceBlock("Confluence PRD", finding.prd),
+          evidenceBlock("Jira issue", finding.jira)
+        );
+        findings.append(card);
+      }
+      for (const [id, value, html] of [
+        ["comment", artifacts.jiraComment],
+        ["table", artifacts.confluenceTable, htmlTable(artifacts)]
+      ]) {
+        const field = byId(id);
+        field.value = value;
+        byId(`copy-${id}`).onclick = async () => {
+          field.focus();
+          field.select();
+          const copied = await copyArtifact(value, html);
+          byId("copy-status").textContent = copied ? "Copied to clipboard." : "Text selected. Press Ctrl+C or Command+C to copy.";
+        };
+      }
+      byId("copy-status").textContent = "";
+      results.hidden = false;
+    }
+    async function review() {
+      invalidate();
+      if (!prd.value.trim() || !jira.value.trim()) {
+        status.textContent = "Enter both the PRD and Jira text to compare.";
+        return;
+      }
+      const requested = revision;
+      status.textContent = "Comparing documents…";
+      try {
+        const data = await compare({ prd: prd.value, jira: jira.value, issueKey: key.value.trim().toUpperCase() });
+        if (requested !== revision) return;
+        if (data.error) throw new Error(data.error);
+        render(data);
+        status.textContent = `Analysis complete. ${data.result.findings.length} finding(s).`;
+      } catch (error) {
+        if (requested === revision) status.textContent = error.message || "The comparison could not be completed.";
+      }
+    }
+    run.addEventListener("click", review);
+    for (const scenario of scenarios2) {
+      const button = el("button", scenario.title);
+      button.type = "button";
+      button.setAttribute("aria-pressed", "false");
+      button.append(el("small", `${scenario.key} · ${scenario.focus}`));
+      button.addEventListener("click", () => {
+        for (const item of scenarioList.children) item.setAttribute("aria-pressed", String(item === button));
+        key.value = scenario.key;
+        prd.value = scenario.prd;
+        jira.value = scenario.jira;
+        review();
+      });
+      scenarioList.append(button);
+    }
+    byId("examples").hidden = scenarios2.length === 0;
+    if (!loadIssue) return;
+    const load = byId("load-issue");
+    const source = byId("source");
+    const links = byId("links");
+    byId("forge-tools").hidden = false;
+    if (context?.issueKey) {
+      key.value = context.issueKey;
+      key.readOnly = true;
+    }
+    if (context?.pageId) {
+      source.textContent = `Confluence page ${context.pageId}. Paste its PRD text with section headings on separate lines, then load the paired Jira issue.`;
+    }
+    load.addEventListener("click", async () => {
+      load.disabled = true;
+      const requestedKey = key.value;
+      const originalText = jira.value;
+      links.replaceChildren();
+      status.textContent = "Reading Jira issue…";
+      try {
+        const issue = await loadIssue({ issueKey: requestedKey, acceptanceField: byId("acceptance-field").value.trim() });
+        if (issue.error) throw new Error(issue.error);
+        if (requestedKey !== key.value || originalText !== jira.value) {
+          status.textContent = "Issue input changed while loading. Load again to use the current key.";
+          return;
+        }
+        key.value = issue.issueKey;
+        jira.value = issue.jira;
+        invalidate(issue.jira ? "Jira issue loaded." : "This issue has no description or acceptance criteria text.");
+        if (issue.linkLookupUnavailable) links.append(el("p", "Jira remote links were unavailable."));
+        for (const url of issue.prdLinks) {
+          const link = el("button", url, "link");
+          link.type = "button";
+          link.addEventListener("click", async () => {
+            try {
+              await openLink(url);
+            } catch {
+              status.textContent = "The linked page could not be opened.";
+            }
+          });
+          links.append(link);
+        }
+      } catch (error) {
+        status.textContent = error.message || "The Jira issue could not be loaded.";
+      } finally {
+        load.disabled = false;
+      }
+    });
+    if (context?.issueKey) load.click();
+  }
+
+  // src/frontend/demo.js
+  mount({
+    scenarios,
+    compare: ({ prd, jira, issueKey }) => {
+      const result = analyze({ prd, jira });
+      return { result, artifacts: createArtifacts(result, issueKey || "Jira issue") };
+    }
+  });
+})();
+</script>
+</body>
+</html>

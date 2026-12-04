@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScopeGuard for Jira &amp; Confluence</title>
+  <!-- styles -->
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>ScopeGuard</h1>
+      <p>Compare approved Confluence requirements with the work described in Jira.</p>
+    </header>
+    <section id="examples" aria-labelledby="examples-title" hidden>
+      <h2 id="examples-title">Try a scenario</h2>
+      <div id="scenarios" class="scenario-grid"></div>
+    </section>
+    <section aria-labelledby="documents-title">
+      <h2 id="documents-title">Source documents</h2>
+      <div class="toolbar">
+        <label>Jira issue key <input id="issue-key" autocomplete="off" placeholder="BILL-184" maxlength="56"></label>
+        <div id="forge-tools" hidden>
+          <label>Acceptance criteria field ID <span class="optional">(optional)</span>
+            <input id="acceptance-field" autocomplete="off" placeholder="customfield_10200" maxlength="24">
+          </label>
+          <button type="button" id="load-issue">Load Jira issue</button>
+        </div>
+      </div>
+      <p id="source">Paste the approved PRD text. Put headings such as “Approved scope”, “Timeline”, and “Acceptance criteria” on their own lines.</p>
+      <div id="links"></div>
+      <div class="columns">
+        <label>Confluence PRD
+          <textarea id="prd" spellcheck="false" maxlength="40000" placeholder="Paste the approved requirements"></textarea>
+        </label>
+        <label>Jira description and acceptance criteria
+          <textarea id="jira" spellcheck="false" maxlength="40000" placeholder="Paste the issue text or load it from Jira"></textarea>
+        </label>
+      </div>
+      <button type="button" id="analyze" class="primary">Analyze drift</button>
+      <p id="status" role="status"></p>
+    </section>
+    <section id="results" aria-labelledby="results-title" hidden>
+      <div class="result-top">
+        <h2 id="results-title">Review findings</h2>
+        <div class="score"><strong id="score"></strong> <span id="level"></span></div>
+      </div>
+      <div id="findings"></div>
+      <section aria-labelledby="drafts-title">
+        <h2 id="drafts-title">Change drafts</h2>
+        <p>Copy either draft, then paste it into Jira or Confluence for review.</p>
+        <div class="columns">
+          <div>
+            <label>Jira scope-change comment <textarea id="comment" readonly></textarea></label>
+            <button type="button" id="copy-comment">Copy Jira comment</button>
+          </div>
+          <div>
+            <label>Confluence change-log table <textarea id="table" readonly></textarea></label>
+            <button type="button" id="copy-table">Copy change-log table</button>
+          </div>
+        </div>
+        <p id="copy-status" role="status"></p>
+      </section>
+    </section>
+  </main>
+  <!-- script -->
+</body>
+</html>
