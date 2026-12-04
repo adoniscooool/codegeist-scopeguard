@@ -1,4 +1,4 @@
-import { compareDates, conflictingConstraint } from './constraints.js';
+import { compareDates, conflictingConstraint, constraint, incompatibleConstraints } from './constraints.js';
 
 import { weights } from './rules.js';
 
@@ -29,12 +29,16 @@ function createSimilarity() {
 }
 
 function sourceLines(source) {
+  if (typeof source !== 'string') throw new TypeError('Both documents must be strings.');
+  if (source.length > 40_000) throw new RangeError('Each document must be at most 40,000 characters.');
+  let count = 0;
   let section = 'description';
   return Array.from(source.matchAll(/[^\r\n]+/g), match => {
     const quote = match[0].trim();
     const start = match.index + match[0].indexOf(quote);
     return { start, end: start + quote.length, quote };
   }).filter(line => line.quote).map(line => {
+    if (++count > 400) throw new RangeError('Each document must have at most 400 nonblank lines.');
     const heading = /^(?:#{1,6}\s+)(.+)$/.exec(line.quote);
     const title = (heading?.[1] ?? line.quote).replace(/:\s*$/, '');
     const known = sectionKind.exec(title);
@@ -53,16 +57,14 @@ const deliverable = /^(?:[-*•]\s+|\d+[.)]\s+)?(?:(?:the (?:app|system|service|
 const vague = /\b(?:as soon as possible|as needed|where possible|when feasible|if practical|if possible|reasonable|user-friendly|fast enough|performant|quickly|seamless|TBD|ASAP)\b/i;
 
 export function analyze({ prd, jira }) {
-  if (typeof prd !== 'string' || typeof jira !== 'string') throw new TypeError('Both documents must be strings.');
-  if (prd.length > 40_000 || jira.length > 40_000) throw new RangeError('Each document must be at most 40,000 characters.');
-  const prdLines = sourceLines(prd);
-  const jiraLines = sourceLines(jira);
+  return compareLines(sourceLines(prd), sourceLines(jira), createSimilarity());
+}
+
+function compareLines(prdLines, jiraLines, similarity, epic = false) {
   const baseline = prdLines.filter(line => !line.heading && !excluded(line));
   const exclusions = prdLines.filter(line => !line.heading && excluded(line));
   const ticket = jiraLines.filter(line => !line.heading && !excluded(line));
-  if (prdLines.length > 400 || jiraLines.length > 400) throw new RangeError('Each document must have at most 400 nonblank lines.');
   const findings = [];
-  const similarity = createSimilarity();
 
   function bestMatch(line, candidates) {
     let best = null;
@@ -86,7 +88,8 @@ export function analyze({ prd, jira }) {
     const sameTopic = match && similarity(match.quote, line.quote) >= 0.5;
     const exclusion = bestMatch(line, exclusions);
     const explicitlyExcluded = exclusion && similarity(exclusion.quote, line.quote) >= 0.66;
-    if (deliverable.test(line.quote) && (explicitlyExcluded || (!sameTopic && baseline.length))) {
+    const unsupported = epic ? isRequirement(line) && !baseline.some(row => covers(line, row, similarity, 0.8)) : deliverable.test(line.quote) && !sameTopic;
+    if ((epic ? isRequirement(line) : deliverable.test(line.quote)) && (explicitlyExcluded || (unsupported && baseline.length))) {
       add('added_deliverable', explicitlyExcluded
         ? 'Jira introduces work that the PRD lists out of scope.'
         : 'Jira introduces a deliverable with no matching PRD line.',
@@ -97,6 +100,8 @@ export function analyze({ prd, jira }) {
     if (dateMatch) {
       add('tightened_deadline', 'Jira requests an earlier date for the matched milestone.', dateMatch, line);
     }
+    const opposite = epic && baseline.find(row => oppositeRequirement(row, line, similarity));
+    if (opposite) add('opposite_requirement', 'The PRD and Jira explicitly require and prohibit the same behavior.', opposite, line);
     const conflict = conflictingConstraint(line, baseline, similarity);
     if (conflict) {
       add('numeric_conflict', 'The matched numeric constraints admit no common value.', conflict, line);
@@ -107,7 +112,7 @@ export function analyze({ prd, jira }) {
     }
   }
 
-  for (const line of baseline.filter(row => vague.test(row.quote))) {
+  for (const line of epic ? [] : baseline.filter(row => vague.test(row.quote))) {
     const match = bestMatch(line, ticket);
     if (match && vague.test(match.quote) && similarity(match.quote, line.quote) >= 0.5) continue;
     add('ambiguous_wording', 'The PRD wording leaves completion open to interpretation.',
@@ -115,14 +120,10 @@ export function analyze({ prd, jira }) {
   }
 
   const ticketCriteria = ticket.filter(criteria);
-  for (const line of baseline.filter(criteria)) {
+  for (const line of epic ? [] : baseline.filter(criteria)) {
     const match = bestMatch(line, ticketCriteria);
     if (match && similarity(match.quote, line.quote) >= 0.66) {
-      const obligation = /\b(?:must|shall)(\s+not)?\b/i;
-      const approved = obligation.exec(line.quote);
-      const current = obligation.exec(match.quote);
-      if (approved && current && Boolean(approved[1]) !== Boolean(current[1]) &&
-          similarity(line.quote, match.quote) === 1 && !/[0-9]/.test(line.quote + match.quote)) {
+      if (oppositeRequirement(line, match, similarity)) {
         add('opposite_requirement', 'The PRD and Jira explicitly require and prohibit the same behavior.', line, match);
       }
       continue;
@@ -132,8 +133,93 @@ export function analyze({ prd, jira }) {
     add('missing_criterion', 'No matching criterion appears in the Jira acceptance criteria section.',
       line, context, 'quote', 'absence_context');
   }
+  return summarize(findings);
+}
+
+function summarize(findings) {
   const score = Math.min(100, findings.reduce((sum, finding) => sum + finding.weight, 0));
   return { score, level: score >= 60 ? 'High' : score >= 25 ? 'Medium' : score ? 'Low' : 'Clear', findings };
 }
 
 export { createArtifacts } from './artifacts.js';
+
+export const issueKeyPattern = /^[A-Z][A-Z0-9_]{0,39}-[1-9]\d{0,14}$/;
+export const maxEpicIssues = 6;
+
+function oppositeRequirement(a, b, similarity) {
+  const obligation = /\b(?:must|shall)(\s+not)?\b/i;
+  const left = obligation.exec(a.quote);
+  const right = obligation.exec(b.quote);
+  return left && right && Boolean(left[1]) !== Boolean(right[1]) &&
+    similarity(a.quote, b.quote) === 1 && !/[0-9]/.test(a.quote + b.quote);
+}
+
+const formatPattern = /\b(?:csv|pdf|xlsx|json|xml|parquet)\b/g;
+const formats = value => value.toLowerCase().match(formatPattern) ?? [];
+
+const active = line => !line.heading && !excluded(line) &&
+  !/^(?:[-*•]\s+)?(?:https?:\/\/|Confluence PRD:)/i.test(line.quote);
+const isRequirement = line => active(line) && (deliverable.test(line.quote) ||
+  ['approved scope', 'in scope', 'scope', 'deliverables', 'requirements'].includes(line.section) ||
+  /\b(?:must|shall)\b/i.test(line.quote) || (criteria(line) && !vague.test(line.quote)));
+
+// Coverage measures traceability. A contradictory implementation can still trace to the PRD.
+function covers(requirement, implementation, similarity, threshold) {
+  if (requirement.quote === implementation.quote) return true;
+  const requiredFormats = formats(requirement.quote);
+  const suppliedFormats = formats(implementation.quote);
+  if (requiredFormats.length && !requiredFormats.every(format => suppliedFormats.includes(format))) return false;
+  return similarity(requirement.quote, implementation.quote) >= threshold;
+}
+
+export function analyzeEpic({ prd, issues }) {
+  const approved = sourceLines(prd);
+  if (!approved.some(active)) throw new TypeError('Enter an approved PRD with scope text.');
+  if (!Array.isArray(issues) || !issues.length || issues.length > maxEpicIssues) {
+    throw new RangeError(`Provide one to ${maxEpicIssues} Jira child issues.`);
+  }
+  const seen = new Set();
+  const children = Array.from(issues, issue => {
+    if (typeof issue?.key !== 'string' || !issueKeyPattern.test(issue.key)) throw new TypeError('Each Jira child needs a valid issue key.');
+    if (seen.has(issue.key)) throw new TypeError(`Duplicate child issue ${issue.key}.`);
+    seen.add(issue.key);
+    return { key: issue.key, lines: sourceLines(issue.jira).filter(active).map(line => ({ ...line, numeric: constraint(line) })) };
+  });
+
+  const similarity = createSimilarity();
+  const requirements = approved.filter(line => isRequirement(line) || (active(line) && criteria(line)));
+  const coverage = requirements.map(line => {
+    const issueKeys = children.filter(child => child.lines.some(row => covers(line, row, similarity, 0.66))).map(child => child.key);
+    return { requirement: evidence(line), issueKeys };
+  });
+  const findings = [];
+  const add = (type, message, sources, issueKeys) => findings.push({
+    type, message, weight: weights[type], sources, issueKeys,
+  });
+  for (const row of coverage.filter(row => !row.issueKeys.length)) {
+    add('orphaned_requirement', 'No matching work was found in any child issue in this audit.',
+      [{ ...row.requirement, document: 'prd' }], []);
+  }
+  for (const child of children) {
+    for (const finding of compareLines(approved, child.lines, similarity, true).findings) {
+      const type = finding.type === 'added_deliverable' ? 'unauthorized_scope' : finding.type;
+      add(type, finding.message, [
+        { ...finding.prd, document: 'prd' },
+        { ...finding.jira, document: child.key },
+      ], [child.key]);
+    }
+  }
+  for (const [index, left] of children.entries()) {
+    for (const right of children.slice(index + 1)) {
+      for (const line of left.lines) {
+        const conflicts = right.lines.filter(row =>
+          incompatibleConstraints(line.numeric, row.numeric, similarity) || oppositeRequirement(line, row, similarity));
+        for (const row of conflicts) {
+          add('cross_ticket_conflict', 'These child issues specify mutually exclusive behavior or constraints.',
+            [{ ...evidence(line), document: left.key }, { ...evidence(row), document: right.key }], [left.key, right.key]);
+        }
+      }
+    }
+  }
+  return { ...summarize(findings), coverage, issueKeys: [...seen] };
+}

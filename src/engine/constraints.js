@@ -38,7 +38,7 @@ const constraintPattern = new RegExp(
   'gi',
 );
 
-function constraint(line) {
+export function constraint(line) {
   if (/\b(?:about|around|approximately|roughly|between|from)\b|\d\s*[-–]\s*\d|\d\s+to\s+\d/i.test(line.quote)) return null;
   const matches = [...line.quote.matchAll(constraintPattern)];
   if (matches.length !== 1) return null;
@@ -63,6 +63,10 @@ function disjoint(a, b) {
   return a.high < b.low || b.high < a.low ||
     (a.high === b.low && (a.openHigh || b.openLow)) ||
     (b.high === a.low && (b.openHigh || a.openLow));
+}
+
+export function incompatibleConstraints(a, b, similarity) {
+  return a && b && a.dimension === b.dimension && disjoint(a, b) && similarity(a.metric, b.metric) >= 0.72;
 }
 
 export function conflictingConstraint(ticket, baseline, similarity) {

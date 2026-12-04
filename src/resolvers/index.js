@@ -1,9 +1,9 @@
 import { asUser, route } from '@forge/api';
 import { makeResolver } from '@forge/resolver';
-import { analyze, createArtifacts } from '../engine/index.js';
+import { analyze, createArtifacts, issueKeyPattern } from '../engine/index.js';
 import { confluenceLinks, issueDocument } from './issue.js';
 
-const issueKeyPattern = /^[A-Z][A-Z0-9_]{0,39}-[1-9]\d{0,14}$/;
+import { compareEpic, createLoadEpic } from './epic.js';
 const fieldPattern = /^customfield_\d{1,12}$/;
 
 async function loadIssue({ payload, context }) {
@@ -50,4 +50,4 @@ function compare({ payload, context }) {
   }
 }
 
-export const handler = makeResolver({ loadIssue, compare });
+export const handler = makeResolver({ loadIssue, compare, compareEpic, loadEpic: createLoadEpic(asUser, route) });

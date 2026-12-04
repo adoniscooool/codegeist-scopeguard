@@ -15,7 +15,7 @@ test('Atlassian manifest validator accepts modules, compatibility, and exact per
   const validation = await validate();
   assert.equal(validation.success, true, JSON.stringify(validation.errors));
   const manifest = validation.manifestObject.typedContent;
-  assert.deepEqual(manifest.permissions.scopes, ['read:jira-work', 'read:confluence-content.summary', 'storage:app']);
+  assert.deepEqual(manifest.permissions.scopes, ['read:jira-work', 'read:confluence-content.summary', 'read:page:confluence', 'storage:app']);
   assert.equal(manifest.modules['jira:issuePanel'][0].resource, 'scopeguard-ui');
   assert.equal(manifest.modules['confluence:contentBylineItem'][0].resource, 'scopeguard-ui');
   assert.equal(manifest.app.compatibility.jira.required, true);
@@ -59,4 +59,27 @@ test('only discovers approved same-site page URL forms from remote links and ADF
   const description = block('doc', block('paragraph',
     { ...text('Requirements'), marks: [{ type: 'link', attrs: { href: secondPage } }] }));
   assert.deepEqual(confluenceLinks(remote, description, 'https://demo.atlassian.net'), [page, secondPage]);
+});
+
+test('ADF preserves cards, mention and emoji text, and table boundaries', () => {
+  const paragraph = (...children) => block('paragraph', ...children);
+  assert.equal(jiraText(block('doc',
+    { type: 'blockCard', attrs: { url: 'https://example.test' } },
+    paragraph({ type: 'mention', attrs: { text: '@Reviewer' } }, text(' '),
+      { type: 'emoji', attrs: { text: '✅' } }),
+    block('table', block('tableRow', block('tableCell', paragraph(text('A'))), block('tableCell', paragraph(text('B'))))))),
+  'https://example.test\n@Reviewer ✅\nA | B');
+});
+
+test('ADF tolerates null and malformed optional nodes', () => {
+  assert.equal(jiraText(block('doc', null, { type: 'text', text: [] }, { type: 'paragraph', content: {} })), '\n\n');
+  assert.equal(issueDocument(undefined), '');
+});
+
+test('ADF projects nested lists and preserves code block hard breaks', () => {
+  assert.equal(jiraText(block('doc',
+    block('orderedList', block('listItem', block('paragraph', text('Main')),
+      block('bulletList', block('listItem', block('paragraph', text('Nested')))))),
+    block('codeBlock', text('first'), { type: 'hardBreak' }, text('second')))),
+  '- Main\n- Nested\nfirst\nsecond');
 });

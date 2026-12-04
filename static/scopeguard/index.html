@@ -62,6 +62,65 @@
         <p id="copy-status" role="status"></p>
       </section>
     </section>
+    <details class="forge-epic"><summary>Open Epic Rollup Dashboard</summary><section id="workbench" class="workbench" aria-label="Scope audit workbench">
+  <header class="wb-header">
+    <div class="wb-brand"><span class="wb-logo" aria-hidden="true">◇</span> ScopeGuard</div>
+    <div id="wb-modes" class="wb-modes" aria-label="Audit view">
+      <button id="wb-single" type="button" aria-pressed="false">Single-Issue Panel</button>
+      <button id="wb-epic" type="button" aria-pressed="true">Epic Rollup Dashboard</button>
+    </div>
+    <button id="wb-reset" type="button" hidden>Reset scenario</button>
+  </header>
+  <nav id="wb-scenarios" class="wb-scenarios" aria-label="Scenarios" hidden></nav>
+  <form id="wb-load" class="wb-load" hidden>
+    <label>Jira Epic key <input id="wb-key" placeholder="BILL-180" maxlength="56" required></label>
+    <label>Confluence page ID <input id="wb-page" placeholder="Auto-detect from Epic" inputmode="numeric" maxlength="20"></label>
+    <label>Acceptance criteria field <input id="wb-field" placeholder="Optional custom field ID" maxlength="24"></label>
+    <button type="submit" class="wb-primary">Load Epic</button>
+  </form>
+  <p id="wb-status" class="wb-status" role="status"></p>
+  <div id="wb-audit" hidden>
+    <section class="wb-summary" aria-label="Audit summary">
+      <div><p id="wb-context" class="wb-kicker"></p><h1 id="wb-title"></h1><p id="wb-summary"></p></div>
+      <div id="wb-metrics" class="wb-metrics"></div>
+    </section>
+    <div class="wb-columns">
+      <section class="wb-pane" aria-labelledby="wb-prd-heading">
+        <header class="wb-pane-head"><p class="wb-product"><span aria-hidden="true">▤</span> Confluence</p><h2 id="wb-prd-heading"></h2></header>
+        <div id="wb-prd" class="wb-source" tabindex="0" aria-label="Confluence PRD evidence"></div>
+      </section>
+      <section class="wb-pane" aria-labelledby="wb-jira-heading">
+        <header class="wb-pane-head"><p class="wb-product"><span aria-hidden="true">◆</span> Jira</p><h2 id="wb-jira-heading"></h2></header>
+        <div class="wb-ticket"><label for="wb-issue">Child issue</label><select id="wb-issue"></select></div>
+        <div id="wb-jira" class="wb-source" tabindex="0" aria-label="Jira issue evidence"></div>
+        <details class="wb-edit">
+          <summary>Edit ticket wording</summary>
+          <label for="wb-editor">Jira description and acceptance criteria</label>
+          <textarea id="wb-editor" maxlength="40000" spellcheck="false"></textarea>
+          <button id="wb-repair" type="button" hidden>Apply approved wording</button>
+        </details>
+      </section>
+    </div>
+    <section class="wb-diagnostics" aria-labelledby="wb-find-title">
+      <div class="wb-section-head"><h2 id="wb-find-title">Scope findings</h2><p id="wb-find-count"></p></div>
+      <div class="wb-find-grid">
+        <div id="wb-findings" class="wb-findings"></div>
+        <div id="wb-evidence" class="wb-evidence" aria-live="polite"></div>
+      </div>
+    </section>
+    <details id="wb-coverage" class="wb-coverage">
+      <summary id="wb-coverage-title">Requirement coverage</summary>
+      <ul id="wb-trace"></ul>
+    </details>
+    <section class="wb-export" aria-labelledby="wb-export-title">
+      <div><h2 id="wb-export-title">Executive Scope Audit</h2><p>Export the current findings, evidence and Jira ownership.</p></div>
+      <div><button type="button" data-export="html">Download HTML</button><button type="button" data-export="markdown">Download Markdown</button><button type="button" data-export="jiraComment">Copy Jira Comment</button></div>
+      <textarea id="wb-comment" aria-label="Jira comment" readonly hidden></textarea>
+      <p id="wb-export-status" role="status"></p>
+    </section>
+  </div>
+</section>
+</details>
   </main>
   <script src="./app.js" defer></script>
 </body>

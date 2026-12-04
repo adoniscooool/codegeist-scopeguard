@@ -1,4 +1,7 @@
 export const weights = Object.freeze({
+  cross_ticket_conflict: 35,
+  orphaned_requirement: 20,
+  unauthorized_scope: 25,
   added_deliverable: 25,
   tightened_deadline: 25,
   numeric_conflict: 30,
@@ -8,6 +11,9 @@ export const weights = Object.freeze({
 });
 
 export const labels = Object.freeze({
+  cross_ticket_conflict: 'Cross-ticket contradiction',
+  orphaned_requirement: 'Orphaned PRD requirement',
+  unauthorized_scope: 'Potential unauthorized scope',
   added_deliverable: 'Potential unapproved deliverable',
   tightened_deadline: 'Tightened deadline',
   numeric_conflict: 'Conflicting numeric constraint',

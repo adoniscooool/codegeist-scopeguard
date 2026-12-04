@@ -54,3 +54,92 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
 #results > section { margin-top: 20px; }
 #results textarea { min-height: 100px; margin-bottom: 6px; }
 @media (max-width: 620px) { .columns { grid-template-columns: 1fr; } }
+
+.workbench {
+  --wb-ink: #10253d;
+  --wb-muted: #50627b;
+  --wb-line: #dce4ee;
+  --wb-blue: #124eb4;
+  --wb-pale: #eaf2ff;
+  background: #f4f7fb;
+  color: var(--wb-ink);
+  font: 14px/1.5 system-ui, sans-serif;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.sandbox { margin: 0; background: #f4f7fb; }
+.sandbox main { max-width: 1440px; padding: 24px clamp(12px, 3.7vw, 52px) 44px; }
+.sandbox .workbench { border: 0; padding: 0; }
+.wb-header, .wb-summary, .wb-diagnostics, .wb-export, .wb-coverage, .wb-load, .wb-pane {
+  border: 1px solid var(--wb-line);
+  background: white;
+  border-radius: 14px;
+}
+.wb-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 18px; }
+.wb-brand { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 780; letter-spacing: -.035em; }
+.wb-logo { display: grid; place-items: center; width: 31px; height: 31px; color: #fff; background: #1757c5; border-radius: 8px; font-size: 26px; line-height: 1; }
+.wb-modes { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 9px; background: #eef2f8; }
+.workbench button { border-color: var(--wb-line); font-size: .92rem; }
+.workbench button[aria-pressed=true] { background: var(--wb-pale); color: #0e419c; border-color: #91b7ee; }
+.wb-modes button { background: transparent; border-color: transparent; }
+.wb-scenarios { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.wb-scenarios button { text-align: left; }
+.wb-status { min-height: 21px; margin: 9px 2px; font-size: .84rem; color: var(--wb-muted); }
+.wb-status:empty { display: none; }
+.wb-summary { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 19px; padding: clamp(16px, 2.7vw, 32px); color: white; background: #102946; border-color: #102946; }
+.wb-summary h1 { margin: 2px 0; font-size: clamp(28px, 4.2vw, 46px); }
+.wb-summary p { color: #d0e0f4; }
+.wb-kicker { font: 650 .8rem/1.45 ui-monospace, monospace; letter-spacing: .035em; }
+.wb-metrics { display: grid; grid-template-columns: repeat(4, minmax(88px, 1fr)); gap: 7px; max-width: 100%; }
+.wb-stat { min-width: 0; display: flex; flex-direction: column; padding: 9px 12px; border: 1px solid #536983; background: #ffffff0d; border-radius: 9px; }
+.wb-stat strong { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.wb-stat span { color: #d9e7f8; font-size: .75rem; }
+.wb-stat[data-tone=high] strong { color: #ffb5ad; }
+.wb-stat[data-tone=medium] strong { color: #ffda92; }
+.wb-stat[data-tone=clear] strong { color: #a1e7c1; }
+.wb-columns, .wb-find-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.wb-pane { overflow: hidden; }
+.wb-pane-head { padding: 13px 16px 11px; border-bottom: 1px solid var(--wb-line); background: #fbfcfe; }
+.wb-pane-head h2, .wb-section-head h2, .wb-export h2 { margin: 3px 0 0; font-size: 1.08rem; }
+.wb-product { margin: 0; color: var(--wb-blue); font-size: .82rem; font-weight: 760; }
+.wb-product span { margin-right: 4px; }
+.wb-source { position: relative; overflow: auto; padding: 14px 16px; white-space: pre-wrap; font: .85rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; height: 156px; }
+#wb-prd { height: 212px; }
+.wb-ticket { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--wb-line); }
+.wb-ticket label { flex-shrink: 0; font-size: .82rem; }
+.wb-ticket select { min-width: 0; max-width: 100%; padding: 5px; font: inherit; border: 1px solid var(--wb-line); border-radius: 6px; background: white; color: var(--wb-ink); }
+.wb-edit { border-top: 1px solid var(--wb-line); padding: 9px 16px; }
+.workbench summary { cursor: pointer; font-weight: 700; color: var(--wb-blue); }
+.wb-edit label { margin-top: 8px; font-size: .82rem; }
+.wb-edit textarea { min-height: 112px; margin-bottom: 6px; }
+.workbench mark { color: #352300; background: #ffdc88; border-radius: 2px; }
+.workbench mark.wb-context-mark { color: #213d60; background: #e2ecfa; }
+.wb-diagnostics, .wb-export, .wb-coverage, .wb-load { padding: 15px 17px; margin-top: 12px; }
+.wb-section-head, .wb-export, .wb-load { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wb-section-head p { margin: 0; color: var(--wb-muted); font-size: .83rem; }
+.wb-find-grid { margin-top: 10px; }
+.wb-findings { display: grid; align-content: start; gap: 6px; max-height: 320px; overflow: auto; padding: 3px; }
+.workbench .wb-finding { display: grid; grid-template-columns: minmax(0, 1fr) auto; text-align: left; align-items: center; padding: 7px 10px; }
+.wb-finding small { grid-column: 1; color: var(--wb-muted); }
+.wb-points { grid-area: 1 / 2 / span 2; align-self: center; color: #84420a; background: #fff2db; border-radius: 5px; padding: 2px 5px; }
+.wb-evidence { padding: 11px 14px; background: #f4f7fb; border: 1px solid var(--wb-line); border-radius: 9px; }
+.wb-evidence p, .wb-export p { font-size: .85rem; }
+.wb-citation { border-top: 1px solid var(--wb-line); padding-top: 6px; margin-top: 7px; }
+.wb-citation-label { font-weight: 720; }
+button.wb-citation-label { padding: 3px 7px; color: var(--wb-blue); }
+.wb-citation small { display: inline-block; margin-left: 8px; color: var(--wb-muted); font-family: ui-monospace, monospace; }
+.wb-coverage ul { padding-left: 18px; }
+.wb-coverage li span { display: block; color: var(--wb-blue); }
+.wb-coverage li .wb-unmapped { color: #9b4022; }
+.wb-export > div:nth-child(2) { display: flex; flex-wrap: wrap; gap: 6px; }
+.wb-export textarea, #wb-export-status { flex-basis: 100%; margin: 0; }
+#wb-export-status:empty { display: none; }
+.wb-load { justify-content: start; align-items: end; }
+.wb-load label { flex: 1 1 150px; font-size: .82rem; }
+.workbench .wb-primary { background: var(--wb-blue); border-color: var(--wb-blue); color: white; }
+.forge-epic > summary { cursor: pointer; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
+.forge-epic .workbench { padding: 10px; border-radius: 12px; }
+@media(max-width: 700px) {
+  .wb-columns, .wb-find-grid { grid-template-columns: minmax(0,1fr); }
+  .wb-metrics { width: 100%; grid-template-columns: repeat(2, minmax(0,1fr)); }
+}

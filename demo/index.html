@@ -119,6 +119,7 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
         <p id="copy-status" role="status"></p>
       </section>
     </section>
+    <!-- epic-workbench -->
   </main>
   <script>
 (() => {
@@ -208,6 +209,9 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
 
   // src/engine/rules.js
   var weights = Object.freeze({
+    cross_ticket_conflict: 35,
+    orphaned_requirement: 20,
+    unauthorized_scope: 25,
     added_deliverable: 25,
     tightened_deadline: 25,
     numeric_conflict: 30,
@@ -216,6 +220,9 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
     ambiguous_wording: 10
   });
   var labels = Object.freeze({
+    cross_ticket_conflict: "Cross-ticket contradiction",
+    orphaned_requirement: "Orphaned PRD requirement",
+    unauthorized_scope: "Potential unauthorized scope",
     added_deliverable: "Potential unapproved deliverable",
     tightened_deadline: "Tightened deadline",
     numeric_conflict: "Conflicting numeric constraint",
@@ -284,12 +291,16 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
     };
   }
   function sourceLines(source) {
+    if (typeof source !== "string") throw new TypeError("Both documents must be strings.");
+    if (source.length > 4e4) throw new RangeError("Each document must be at most 40,000 characters.");
+    let count = 0;
     let section = "description";
     return Array.from(source.matchAll(/[^\r\n]+/g), (match) => {
       const quote = match[0].trim();
       const start = match.index + match[0].indexOf(quote);
       return { start, end: start + quote.length, quote };
     }).filter((line) => line.quote).map((line) => {
+      if (++count > 400) throw new RangeError("Each document must have at most 400 nonblank lines.");
       const heading = /^(?:#{1,6}\s+)(.+)$/.exec(line.quote);
       const title = (heading?.[1] ?? line.quote).replace(/:\s*$/, "");
       const known = sectionKind.exec(title);
@@ -305,24 +316,21 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
   var deliverable = /^(?:[-*•]\s+|\d+[.)]\s+)?(?:(?:the (?:app|system|service|team) (?:must|shall|will))\s+)?(?:add|include|implement|deliver|build|provide|enable|create|generate|support|ship|export|send|publish|allow)\b/i;
   var vague = /\b(?:as soon as possible|as needed|where possible|when feasible|if practical|if possible|reasonable|user-friendly|fast enough|performant|quickly|seamless|TBD|ASAP)\b/i;
   function analyze({ prd, jira }) {
-    if (typeof prd !== "string" || typeof jira !== "string") throw new TypeError("Both documents must be strings.");
-    if (prd.length > 4e4 || jira.length > 4e4) throw new RangeError("Each document must be at most 40,000 characters.");
-    const prdLines = sourceLines(prd);
-    const jiraLines = sourceLines(jira);
+    return compareLines(sourceLines(prd), sourceLines(jira), createSimilarity());
+  }
+  function compareLines(prdLines, jiraLines, similarity, epic = false) {
     const baseline = prdLines.filter((line) => !line.heading && !excluded(line));
     const exclusions = prdLines.filter((line) => !line.heading && excluded(line));
     const ticket = jiraLines.filter((line) => !line.heading && !excluded(line));
-    if (prdLines.length > 400 || jiraLines.length > 400) throw new RangeError("Each document must have at most 400 nonblank lines.");
     const findings = [];
-    const similarity = createSimilarity();
     function bestMatch(line, candidates) {
       let best = null;
       let bestScore = 0;
       for (const candidate of candidates) {
-        const score2 = similarity(line.quote, candidate.quote);
-        if (score2 > bestScore) {
+        const score = similarity(line.quote, candidate.quote);
+        if (score > bestScore) {
           best = candidate;
-          bestScore = score2;
+          bestScore = score;
         }
       }
       return best;
@@ -335,7 +343,8 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
       const sameTopic = match && similarity(match.quote, line.quote) >= 0.5;
       const exclusion = bestMatch(line, exclusions);
       const explicitlyExcluded = exclusion && similarity(exclusion.quote, line.quote) >= 0.66;
-      if (deliverable.test(line.quote) && (explicitlyExcluded || !sameTopic && baseline.length)) {
+      const unsupported = epic ? isRequirement(line) && !baseline.some((row) => covers(line, row, similarity, 0.8)) : deliverable.test(line.quote) && !sameTopic;
+      if ((epic ? isRequirement(line) : deliverable.test(line.quote)) && (explicitlyExcluded || unsupported && baseline.length)) {
         add(
           "added_deliverable",
           explicitlyExcluded ? "Jira introduces work that the PRD lists out of scope." : "Jira introduces a deliverable with no matching PRD line.",
@@ -348,6 +357,8 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
       if (dateMatch) {
         add("tightened_deadline", "Jira requests an earlier date for the matched milestone.", dateMatch, line);
       }
+      const opposite = epic && baseline.find((row) => oppositeRequirement(row, line, similarity));
+      if (opposite) add("opposite_requirement", "The PRD and Jira explicitly require and prohibit the same behavior.", opposite, line);
       const conflict = conflictingConstraint(line, baseline, similarity);
       if (conflict) {
         add("numeric_conflict", "The matched numeric constraints admit no common value.", conflict, line);
@@ -362,7 +373,7 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
         );
       }
     }
-    for (const line of baseline.filter((row) => vague.test(row.quote))) {
+    for (const line of epic ? [] : baseline.filter((row) => vague.test(row.quote))) {
       const match = bestMatch(line, ticket);
       if (match && vague.test(match.quote) && similarity(match.quote, line.quote) >= 0.5) continue;
       add(
@@ -375,13 +386,10 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
       );
     }
     const ticketCriteria = ticket.filter(criteria);
-    for (const line of baseline.filter(criteria)) {
+    for (const line of epic ? [] : baseline.filter(criteria)) {
       const match = bestMatch(line, ticketCriteria);
       if (match && similarity(match.quote, line.quote) >= 0.66) {
-        const obligation = /\b(?:must|shall)(\s+not)?\b/i;
-        const approved = obligation.exec(line.quote);
-        const current = obligation.exec(match.quote);
-        if (approved && current && Boolean(approved[1]) !== Boolean(current[1]) && similarity(line.quote, match.quote) === 1 && !/[0-9]/.test(line.quote + match.quote)) {
+        if (oppositeRequirement(line, match, similarity)) {
           add("opposite_requirement", "The PRD and Jira explicitly require and prohibit the same behavior.", line, match);
         }
         continue;
@@ -396,8 +404,28 @@ blockquote { margin: 2px 0 0; white-space: pre-wrap; }
         "absence_context"
       );
     }
+    return summarize(findings);
+  }
+  function summarize(findings) {
     const score = Math.min(100, findings.reduce((sum, finding) => sum + finding.weight, 0));
     return { score, level: score >= 60 ? "High" : score >= 25 ? "Medium" : score ? "Low" : "Clear", findings };
+  }
+  function oppositeRequirement(a, b, similarity) {
+    const obligation = /\b(?:must|shall)(\s+not)?\b/i;
+    const left = obligation.exec(a.quote);
+    const right = obligation.exec(b.quote);
+    return left && right && Boolean(left[1]) !== Boolean(right[1]) && similarity(a.quote, b.quote) === 1 && !/[0-9]/.test(a.quote + b.quote);
+  }
+  var formatPattern = /\b(?:csv|pdf|xlsx|json|xml|parquet)\b/g;
+  var formats = (value) => value.toLowerCase().match(formatPattern) ?? [];
+  var active = (line) => !line.heading && !excluded(line) && !/^(?:[-*•]\s+)?(?:https?:\/\/|Confluence PRD:)/i.test(line.quote);
+  var isRequirement = (line) => active(line) && (deliverable.test(line.quote) || ["approved scope", "in scope", "scope", "deliverables", "requirements"].includes(line.section) || /\b(?:must|shall)\b/i.test(line.quote) || criteria(line) && !vague.test(line.quote));
+  function covers(requirement, implementation, similarity, threshold) {
+    if (requirement.quote === implementation.quote) return true;
+    const requiredFormats = formats(requirement.quote);
+    const suppliedFormats = formats(implementation.quote);
+    if (requiredFormats.length && !requiredFormats.every((format) => suppliedFormats.includes(format))) return false;
+    return similarity(requirement.quote, implementation.quote) >= threshold;
   }
 
   // src/engine/scenarios.js

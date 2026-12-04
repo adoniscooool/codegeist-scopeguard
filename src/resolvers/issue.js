@@ -2,7 +2,9 @@ export function jiraText(node) {
   if (typeof node === 'string') return node;
   if (!node || typeof node !== 'object') return '';
   if (node.type === 'text') return typeof node.text === 'string' ? node.text : '';
-  if (node.type === 'inlineCard') return typeof node.attrs?.url === 'string' ? node.attrs.url : '';
+  if (['inlineCard', 'blockCard', 'embedCard'].includes(node.type)) return typeof node.attrs?.url === 'string' ? node.attrs.url : '';
+  if (node.type === 'mention') return typeof node.attrs?.text === 'string' ? node.attrs.text : '';
+  if (node.type === 'emoji') return typeof node.attrs?.text === 'string' ? node.attrs.text : '';
   if (node.type === 'hardBreak') return '\n';
   const children = Array.isArray(node.content) ? node.content : [];
   const content = children.map(jiraText);
@@ -12,8 +14,8 @@ export function jiraText(node) {
 }
 
 export function issueDocument(fields, acceptanceField) {
-  const description = jiraText(fields.description);
-  const acceptance = acceptanceField ? jiraText(fields[acceptanceField]) : '';
+  const description = jiraText(fields?.description);
+  const acceptance = acceptanceField ? jiraText(fields?.[acceptanceField]) : '';
   return [description, acceptance && `# Acceptance criteria\n${acceptance}`].filter(Boolean).join('\n\n');
 }
 

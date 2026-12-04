@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScopeGuard · Jira &amp; Confluence Audit Sandbox</title>
+  <style>
+:root {
+  color-scheme: light;
+  --ink: #182944;
+  --muted: #455772;
+  --paper: #f2f5fa;
+  --surface: #fff;
+  --line: #bdc9da;
+  --accent: #1956c9;
+  --accent-soft: #e7efff;
+  font: 15px/1.55 system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 1120px; margin: auto; padding: clamp(16px, 4vw, 44px); }
+.intro { padding-bottom: 18px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 48px); letter-spacing: -.045em; line-height: 1.15; }
+h2 { font-size: 1.2rem; margin-bottom: 12px; }
+h3 { font-size: 1rem; }
+p { color: var(--muted); margin-top: 6px; }
+main > section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(14px, 3vw, 26px); margin-bottom: 16px; }
+.scenario-grid, .toolbar, #forge-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.scenario-grid button { flex: 1 1 145px; text-align: left; }
+.scenario-grid small { display: block; color: var(--muted); font-weight: normal; }
+button, input, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+button { cursor: pointer; padding: 8px 12px; font-weight: 650; }
+button:hover, button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+button:disabled { cursor: wait; opacity: .65; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label { display: block; font-weight: 650; min-width: 0; }
+label .optional { color: var(--muted); font-weight: 400; }
+input, textarea { display: block; width: 100%; padding: 8px 10px; margin: 4px 0 0; font-weight: 400; }
+textarea { resize: vertical; min-height: 168px; font-family: ui-monospace, monospace; font-size: .88rem; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0; }
+.primary { color: white; background: var(--accent); border-color: var(--accent); }
+.primary:hover { background: #1247ad; }
+.link { display: block; margin-top: 8px; color: var(--accent); text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+#status:empty, #copy-status:empty { display: none; }
+.result-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.score { display: flex; align-items: center; gap: 8px; }
+.score strong { font-size: 1.35rem; }
+#level, .points { border-radius: 4px; padding: 2px 7px; background: var(--accent-soft); color: #164294; font-size: .85rem; }
+#level[data-level="high"] { color: #8a241c; background: #ffebe8; }
+#level[data-level="medium"] { color: #684000; background: #fff2d6; }
+#level[data-level="clear"] { color: #155938; background: #e1f4e9; }
+.finding { margin-bottom: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 6px; }
+.finding h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.evidence { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--line); background: var(--paper); overflow-wrap: anywhere; }
+.meta { color: var(--muted); font-size: .83rem; }
+blockquote { margin: 2px 0 0; white-space: pre-wrap; }
+#results > section { margin-top: 20px; }
+#results textarea { min-height: 100px; margin-bottom: 6px; }
+@media (max-width: 620px) { .columns { grid-template-columns: 1fr; } }
+
+.workbench {
+  --wb-ink: #10253d;
+  --wb-muted: #50627b;
+  --wb-line: #dce4ee;
+  --wb-blue: #124eb4;
+  --wb-pale: #eaf2ff;
+  background: #f4f7fb;
+  color: var(--wb-ink);
+  font: 14px/1.5 system-ui, sans-serif;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.sandbox { margin: 0; background: #f4f7fb; }
+.sandbox main { max-width: 1440px; padding: 24px clamp(12px, 3.7vw, 52px) 44px; }
+.sandbox .workbench { border: 0; padding: 0; }
+.wb-header, .wb-summary, .wb-diagnostics, .wb-export, .wb-coverage, .wb-load, .wb-pane {
+  border: 1px solid var(--wb-line);
+  background: white;
+  border-radius: 14px;
+}
+.wb-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 18px; }
+.wb-brand { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 780; letter-spacing: -.035em; }
+.wb-logo { display: grid; place-items: center; width: 31px; height: 31px; color: #fff; background: #1757c5; border-radius: 8px; font-size: 26px; line-height: 1; }
+.wb-modes { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 9px; background: #eef2f8; }
+.workbench button { border-color: var(--wb-line); font-size: .92rem; }
+.workbench button[aria-pressed=true] { background: var(--wb-pale); color: #0e419c; border-color: #91b7ee; }
+.wb-modes button { background: transparent; border-color: transparent; }
+.wb-scenarios { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.wb-scenarios button { text-align: left; }
+.wb-status { min-height: 21px; margin: 9px 2px; font-size: .84rem; color: var(--wb-muted); }
+.wb-status:empty { display: none; }
+.wb-summary { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 19px; padding: clamp(16px, 2.7vw, 32px); color: white; background: #102946; border-color: #102946; }
+.wb-summary h1 { margin: 2px 0; font-size: clamp(28px, 4.2vw, 46px); }
+.wb-summary p { color: #d0e0f4; }
+.wb-kicker { font: 650 .8rem/1.45 ui-monospace, monospace; letter-spacing: .035em; }
+.wb-metrics { display: grid; grid-template-columns: repeat(4, minmax(88px, 1fr)); gap: 7px; max-width: 100%; }
+.wb-stat { min-width: 0; display: flex; flex-direction: column; padding: 9px 12px; border: 1px solid #536983; background: #ffffff0d; border-radius: 9px; }
+.wb-stat strong { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.wb-stat span { color: #d9e7f8; font-size: .75rem; }
+.wb-stat[data-tone=high] strong { color: #ffb5ad; }
+.wb-stat[data-tone=medium] strong { color: #ffda92; }
+.wb-stat[data-tone=clear] strong { color: #a1e7c1; }
+.wb-columns, .wb-find-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.wb-pane { overflow: hidden; }
+.wb-pane-head { padding: 13px 16px 11px; border-bottom: 1px solid var(--wb-line); background: #fbfcfe; }
+.wb-pane-head h2, .wb-section-head h2, .wb-export h2 { margin: 3px 0 0; font-size: 1.08rem; }
+.wb-product { margin: 0; color: var(--wb-blue); font-size: .82rem; font-weight: 760; }
+.wb-product span { margin-right: 4px; }
+.wb-source { position: relative; overflow: auto; padding: 14px 16px; white-space: pre-wrap; font: .85rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; height: 156px; }
+#wb-prd { height: 212px; }
+.wb-ticket { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--wb-line); }
+.wb-ticket label { flex-shrink: 0; font-size: .82rem; }
+.wb-ticket select { min-width: 0; max-width: 100%; padding: 5px; font: inherit; border: 1px solid var(--wb-line); border-radius: 6px; background: white; color: var(--wb-ink); }
+.wb-edit { border-top: 1px solid var(--wb-line); padding: 9px 16px; }
+.workbench summary { cursor: pointer; font-weight: 700; color: var(--wb-blue); }
+.wb-edit label { margin-top: 8px; font-size: .82rem; }
+.wb-edit textarea { min-height: 112px; margin-bottom: 6px; }
+.workbench mark { color: #352300; background: #ffdc88; border-radius: 2px; }
+.workbench mark.wb-context-mark { color: #213d60; background: #e2ecfa; }
+.wb-diagnostics, .wb-export, .wb-coverage, .wb-load { padding: 15px 17px; margin-top: 12px; }
+.wb-section-head, .wb-export, .wb-load { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wb-section-head p { margin: 0; color: var(--wb-muted); font-size: .83rem; }
+.wb-find-grid { margin-top: 10px; }
+.wb-findings { display: grid; align-content: start; gap: 6px; max-height: 320px; overflow: auto; padding: 3px; }
+.workbench .wb-finding { display: grid; grid-template-columns: minmax(0, 1fr) auto; text-align: left; align-items: center; padding: 7px 10px; }
+.wb-finding small { grid-column: 1; color: var(--wb-muted); }
+.wb-points { grid-area: 1 / 2 / span 2; align-self: center; color: #84420a; background: #fff2db; border-radius: 5px; padding: 2px 5px; }
+.wb-evidence { padding: 11px 14px; background: #f4f7fb; border: 1px solid var(--wb-line); border-radius: 9px; }
+.wb-evidence p, .wb-export p { font-size: .85rem; }
+.wb-citation { border-top: 1px solid var(--wb-line); padding-top: 6px; margin-top: 7px; }
+.wb-citation-label { font-weight: 720; }
+button.wb-citation-label { padding: 3px 7px; color: var(--wb-blue); }
+.wb-citation small { display: inline-block; margin-left: 8px; color: var(--wb-muted); font-family: ui-monospace, monospace; }
+.wb-coverage ul { padding-left: 18px; }
+.wb-coverage li span { display: block; color: var(--wb-blue); }
+.wb-coverage li .wb-unmapped { color: #9b4022; }
+.wb-export > div:nth-child(2) { display: flex; flex-wrap: wrap; gap: 6px; }
+.wb-export textarea, #wb-export-status { flex-basis: 100%; margin: 0; }
+#wb-export-status:empty { display: none; }
+.wb-load { justify-content: start; align-items: end; }
+.wb-load label { flex: 1 1 150px; font-size: .82rem; }
+.workbench .wb-primary { background: var(--wb-blue); border-color: var(--wb-blue); color: white; }
+.forge-epic > summary { cursor: pointer; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
+.forge-epic .workbench { padding: 10px; border-radius: 12px; }
+@media(max-width: 700px) {
+  .wb-columns, .wb-find-grid { grid-template-columns: minmax(0,1fr); }
+  .wb-metrics { width: 100%; grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+</style>
+</head>
+<body class="sandbox">
+  <main><section id="workbench" class="workbench" aria-label="Scope audit workbench">
+  <header class="wb-header">
+    <div class="wb-brand"><span class="wb-logo" aria-hidden="true">◇</span> ScopeGuard</div>
+    <div id="wb-modes" class="wb-modes" aria-label="Audit view">
+      <button id="wb-single" type="button" aria-pressed="false">Single-Issue Panel</button>
+      <button id="wb-epic" type="button" aria-pressed="true">Epic Rollup Dashboard</button>
+    </div>
+    <button id="wb-reset" type="button" hidden>Reset scenario</button>
+  </header>
+  <nav id="wb-scenarios" class="wb-scenarios" aria-label="Scenarios" hidden></nav>
+  <form id="wb-load" class="wb-load" hidden>
+    <label>Jira Epic key <input id="wb-key" placeholder="BILL-180" maxlength="56" required></label>
+    <label>Confluence page ID <input id="wb-page" placeholder="Auto-detect from Epic" inputmode="numeric" maxlength="20"></label>
+    <label>Acceptance criteria field <input id="wb-field" placeholder="Optional custom field ID" maxlength="24"></label>
+    <button type="submit" class="wb-primary">Load Epic</button>
+  </form>
+  <p id="wb-status" class="wb-status" role="status"></p>
+  <div id="wb-audit" hidden>
+    <section class="wb-summary" aria-label="Audit summary">
+      <div><p id="wb-context" class="wb-kicker"></p><h1 id="wb-title"></h1><p id="wb-summary"></p></div>
+      <div id="wb-metrics" class="wb-metrics"></div>
+    </section>
+    <div class="wb-columns">
+      <section class="wb-pane" aria-labelledby="wb-prd-heading">
+        <header class="wb-pane-head"><p class="wb-product"><span aria-hidden="true">▤</span> Confluence</p><h2 id="wb-prd-heading"></h2></header>
+        <div id="wb-prd" class="wb-source" tabindex="0" aria-label="Confluence PRD evidence"></div>
+      </section>
+      <section class="wb-pane" aria-labelledby="wb-jira-heading">
+        <header class="wb-pane-head"><p class="wb-product"><span aria-hidden="true">◆</span> Jira</p><h2 id="wb-jira-heading"></h2></header>
+        <div class="wb-ticket"><label for="wb-issue">Child issue</label><select id="wb-issue"></select></div>
+        <div id="wb-jira" class="wb-source" tabindex="0" aria-label="Jira issue evidence"></div>
+        <details class="wb-edit">
+          <summary>Edit ticket wording</summary>
+          <label for="wb-editor">Jira description and acceptance criteria</label>
+          <textarea id="wb-editor" maxlength="40000" spellcheck="false"></textarea>
+          <button id="wb-repair" type="button" hidden>Apply approved wording</button>
+        </details>
+      </section>
+    </div>
+    <section class="wb-diagnostics" aria-labelledby="wb-find-title">
+      <div class="wb-section-head"><h2 id="wb-find-title">Scope findings</h2><p id="wb-find-count"></p></div>
+      <div class="wb-find-grid">
+        <div id="wb-findings" class="wb-findings"></div>
+        <div id="wb-evidence" class="wb-evidence" aria-live="polite"></div>
+      </div>
+    </section>
+    <details id="wb-coverage" class="wb-coverage">
+      <summary id="wb-coverage-title">Requirement coverage</summary>
+      <ul id="wb-trace"></ul>
+    </details>
+    <section class="wb-export" aria-labelledby="wb-export-title">
+      <div><h2 id="wb-export-title">Executive Scope Audit</h2><p>Export the current findings, evidence and Jira ownership.</p></div>
+      <div><button type="button" data-export="html">Download HTML</button><button type="button" data-export="markdown">Download Markdown</button><button type="button" data-export="jiraComment">Copy Jira Comment</button></div>
+      <textarea id="wb-comment" aria-label="Jira comment" readonly hidden></textarea>
+      <p id="wb-export-status" role="status"></p>
+    </section>
+  </div>
+</section>
+</main>
+  <script>
+(()=>{var ye=[{key:"BILL-180",title:"Invoice export",team:"Revenue Platform",domain:"Enterprise SaaS",scope:"Export invoices as CSV.",shared:"CSV contains invoice ID, date, and amount.",limit:"Invoice downloads must expire in exactly 24 hours.",conflict:"Invoice downloads must expire in exactly 72 hours.",orphan:"Record invoice downloads in the tenant audit log.",addition:"Add scheduled email delivery.",exclusion:"Scheduled email delivery.",titles:["Build CSV export","Protect download links","Define link policy in gateway","Build export admin controls"]},{key:"MOB-70",title:"Mobile onboarding",team:"Mobile Growth",domain:"Consumer mobile",scope:"Build the signup tour.",shared:"Returning users skip the signup tour.",limit:"The app must retain onboarding progress.",conflict:"The app must not retain onboarding progress.",orphan:"Support screen reader announcements for step transitions.",addition:"Add biometric login during signup.",titles:["Build welcome screens","Persist tour progress","Wire client session storage","Add rollout settings","QA returning user entry"]},{key:"OPS-260",title:"Audit retention",team:"Trust & Compliance",domain:"Enterprise SaaS",scope:"Provide tenant audit event downloads.",shared:"Administrators can download audit events.",limit:"Audit retention must be at least 90 days.",conflict:"Audit retention must be at most 30 days.",orphan:"Notify administrators before retention settings change.",addition:"Build a public audit event feed.",titles:["Implement audit download","Define compliance retention policy","Configure archive lifecycle","Build audit admin controls","Validate tenant downloads","Validate lifecycle expiry"]},{key:"PAY-90",title:"Refund workflow",team:"Payments Operations",domain:"Fintech",scope:"Allow operators to initiate card refunds.",shared:"Mark refunded orders as closed.",limit:"Refund retry limit must be exactly 3 attempts.",conflict:"Refund retry limit must be exactly 5 attempts.",orphan:"Notify the customer by email after refunds.",addition:"Enable refunds to cryptocurrency wallets.",titles:["Build card refund submission","Specify retry policy","Configure queue retry settings","Build settlement controls","Verify order closure"]},{key:"SRCH-40",title:"Catalog search",team:"Commerce Discovery",domain:"Enterprise SaaS",scope:"Build catalog search.",shared:"Keyboard users can select search results.",limit:"Search latency must be at most 300 ms.",conflict:"Search latency must be at least 1 second.",orphan:"Provide translated zero-result messages.",addition:"Add personalized product ranking.",exclusion:"Personalized product ranking.",titles:["Build searchable catalog","Set storefront latency budget","Configure search gateway","Add ranking controls"]}],Y=ye.map(e=>{let{key:t,scope:i,shared:r,limit:n,conflict:s,orphan:l,addition:f,exclusion:g,titles:y}=e,d=t.split("-")[0],o=[`# Approved scope
+- ${i}
+# Acceptance criteria
+- ${r}`,`# Acceptance criteria
+- ${n}`,`# Acceptance criteria
+- ${s}`,`# Requirements
+- ${f}`,`# Acceptance criteria
+- ${r}`,`# Acceptance criteria
+- ${n}`];return{...e,epicKey:t,prdTitle:`${e.title} · Approved PRD`,prd:`# Approved scope
+- ${i}
+# Acceptance criteria
+- ${r}
+- ${n}
+- ${l}`+(g?`
+# Out of scope
+- ${g}`:""),issues:y.map((u,a)=>({key:`${d}-${Number(t.split("-")[1])+a+1}`,title:u,jira:o[a]}))}});var ee=/\b(\d{4}-\d{2}-\d{2})\b/,be=/\b(?:due|deadline|ship|launch|release|rollout|deploy|delivery|deliver|by|before|no later than)\b/i;function V(e){if(!["timeline","deadlines"].includes(e.section)&&!be.test(e.quote))return null;let t=ee.exec(e.quote)?.[1];if(!t)return null;let i=Date.parse(t);return Number.isFinite(i)&&new Date(i).toISOString().startsWith(t)?t:null}function X(e){return e.quote.toLowerCase().replace(ee,"").replace(/\b(?:the|must|shall|should|will|due|deadline|date|on|by|before|no later than)\b/g,"").match(/[a-z]+/g)?.join(" ")??""}function te(e,t){let i=V(e);if(!i)return null;let r=X(e),n=t.filter(s=>V(s)&&X(s)===r);return n.length===1&&i<V(n[0])?n[0]:null}var W={ms:["time",1],millisecond:["time",1],milliseconds:["time",1],second:["time",1e3],seconds:["time",1e3],s:["time",1e3],minute:["time",6e4],minutes:["time",6e4],hour:["time",36e5],hours:["time",36e5],day:["time",864e5],days:["time",864e5],kb:["size",1e3],mb:["size",1e6],gb:["size",1e9],"%":["percent",1],percent:["percent",1]},ve="no more than|no less than|at most|at least|up to|less than|more than|greater than|maximum of|minimum of|maximum|minimum|under|over|exactly",xe=new RegExp(`(?:\\b(?:${ve})\\s+|(?:<=|>=|≤|≥|<|>|=)\\s*)?\\b(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)\\s*(${Object.keys(W).filter(e=>e!=="%").sort((e,t)=>t.length-e.length).join("|")}|%|[a-z]{2,})(?![\\w-])`,"gi");function K(e){if(/\b(?:about|around|approximately|roughly|between|from)\b|\d\s*[-–]\s*\d|\d\s+to\s+\d/i.test(e.quote))return null;let t=[...e.quote.matchAll(xe)];if(t.length!==1)return null;let[i,r,n]=t[0];if(/[-−]$/.test(e.quote.slice(0,t[0].index)))return null;let s=n.toLowerCase(),[l,f]=W[s]||[s.replace(/s$/,""),1],g=Number(r.replaceAll(",",""))*f;if(!Number.isFinite(g))return null;let y=i.slice(0,i.indexOf(r)).trim().toLowerCase(),d=e.quote.slice(0,t[0].index),o=(d+" "+e.quote.slice(t[0].index+i.length)).trim();return!y&&!W[s]&&!/[:=]\s*$/.test(d)?null:/^(?:no more than|at most|up to|maximum(?: of)?|<=|≤)$/.test(y)?{dimension:l,metric:o,low:-1/0,high:g}:/^(?:less than|under|<)$/.test(y)?{dimension:l,metric:o,low:-1/0,high:g,openHigh:!0}:/^(?:no less than|at least|minimum(?: of)?|>=|≥)$/.test(y)?{dimension:l,metric:o,low:g,high:1/0}:/^(?:more than|greater than|over|>)$/.test(y)?{dimension:l,metric:o,low:g,high:1/0,openLow:!0}:{dimension:l,metric:o,low:g,high:g}}function G(e,t){return e.high<t.low||t.high<e.low||e.high===t.low&&(e.openHigh||t.openLow)||t.high===e.low&&(t.openHigh||e.openLow)}function ne(e,t,i){return e&&t&&e.dimension===t.dimension&&G(e,t)&&i(e.metric,t.metric)>=.72}function oe(e,t,i){let r=K(e);if(!r)return null;let n=t.flatMap(l=>{let f=K(l);if(!f||f.dimension!==r.dimension)return[];let g=i(f.metric,r.metric);return g>=.72?[{approved:f,line:l,confidence:g}]:[]}).sort((l,f)=>f.confidence-l.confidence),s=n[0];return!s||n[1]?.confidence===s.confidence&&n.some(l=>l.confidence===s.confidence&&!G(l.approved,r))?null:G(s.approved,r)?s.line:null}var O=Object.freeze({cross_ticket_conflict:35,orphaned_requirement:20,unauthorized_scope:25,added_deliverable:25,tightened_deadline:25,numeric_conflict:30,opposite_requirement:30,missing_criterion:20,ambiguous_wording:10}),L=Object.freeze({cross_ticket_conflict:"Cross-ticket contradiction",orphaned_requirement:"Orphaned PRD requirement",unauthorized_scope:"Potential unauthorized scope",added_deliverable:"Potential unapproved deliverable",tightened_deadline:"Tightened deadline",numeric_conflict:"Conflicting numeric constraint",opposite_requirement:"Opposite acceptance requirements",missing_criterion:"Missing acceptance criterion",ambiguous_wording:"Ambiguous wording"});function ie(e){return e.role==="empty_document"?"Empty document [0, 0)":`${{quote:"",scope_context:"Scope context ",absence_context:"Absence context "}[e.role]}[${e.start}, ${e.end}) “${e.quote}”`}var T=e=>e.replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t]);function re(e,t){let i=`Executive Scope Audit · ${t}`,r=e.coverage??[],n=[`Risk: ${e.level} (${e.score}/100) · ${e.findings.length} findings`,...e.coverage?[`Audited Jira children: ${e.issueKeys.join(", ")}`,`PRD requirements mapped: ${r.filter(a=>a.issueKeys.length).length}/${r.length}`]:[]],s=e.findings.map(a=>({label:L[a.type],body:a.message,citations:(a.sources??[{...a.prd,document:"prd"},{...a.jira,document:t}]).map(v=>`${v.document==="prd"?"Confluence PRD":v.document}: ${ie(v)}`)})),l=r.map(a=>`${ie(a.requirement)} → ${a.issueKeys.join(", ")||"No matching child"}`),f=s.length?"Confirm ownership and approval before implementation.":"No supported drift patterns were detected.",g="Rule-based findings for human review. Offsets refer to the normalized source text shown in ScopeGuard.",y=[i,...n,"",f,...s.flatMap(a=>["",a.label,a.body,...a.citations]),...l.length?["","Requirement traceability",...l]:[],"",g].join(`
+`),d=[`# ${i}`,"",...n.map(a=>`- ${a}`),"",f,...s.flatMap(a=>["",`## ${a.label}`,"",a.body,...a.citations.map(v=>`- ${T(v)}`)]),...l.length?["","## Requirement traceability","",...l.map(a=>`- ${T(a)}`)]:[],"",g].join(`
+`),o=a=>`<ul>${a.map(v=>`<li>${T(v)}</li>`).join("")}</ul>`;return{html:`<!doctype html><html lang="en"><meta charset="utf-8"><title>${T(i)}</title>
+<style>body{font:16px/1.55 system-ui;max-width:850px;margin:3rem auto;padding:0 1.25rem;color:#142643}article{border-top:1px solid #cad4e0}li{overflow-wrap:anywhere}</style>
+<h1>${T(i)}</h1>${o(n)}<p>${f}</p>
+${s.map(a=>`<article><h2>${T(a.label)}</h2><p>${T(a.body)}</p>${o(a.citations)}</article>`).join("")}
+${l.length?`<h2>Requirement traceability</h2>${o(l)}`:""}<p>${g}</p></html>`,markdown:d,jiraComment:y}}var we=/^(?:(?:jira|prd)\s+)?(acceptance criteria|definition of done|out of scope|non-goals|approved scope|in scope|scope|deliverables|requirements|constraints|timeline|deadlines|description)$/i,qe=new Set("a an the must should shall will to of at be by on for and or is are with within than no not exactly least most per under over less more maximum minimum before after as this that from in support add include implement deliver build provide enable create generate ship launch release deploy export at most maximum minimum greater exactly about around approximately roughly ensure require".split(" "));function $e(e){return new Set((e.toLowerCase().match(/[\p{L}]+/gu)||[]).filter(t=>!qe.has(t)&&!["ms","seconds","minutes","hours","days","mb","gb","kb","bps"].includes(t)).map(t=>t.length>4?t.replace(/s$/,""):t))}function ae(){let e=new Map;function t(i){return e.has(i)||e.set(i,$e(i)),e.get(i)}return(i,r)=>{let n=t(i),s=t(r),l=0;for(let f of n)s.has(f)&&l++;return l?2*l/(n.size+s.size):0}}function F(e){if(typeof e!="string")throw new TypeError("Both documents must be strings.");if(e.length>4e4)throw new RangeError("Each document must be at most 40,000 characters.");let t=0,i="description";return Array.from(e.matchAll(/[^\r\n]+/g),r=>{let n=r[0].trim(),s=r.index+r[0].indexOf(n);return{start:s,end:s+n.length,quote:n}}).filter(r=>r.quote).map(r=>{if(++t>400)throw new RangeError("Each document must have at most 400 nonblank lines.");let n=/^(?:#{1,6}\s+)(.+)$/.exec(r.quote),s=(n?.[1]??r.quote).replace(/:\s*$/,""),l=we.exec(s);return(l||n)&&(i=l?.[1].toLowerCase()??"other"),{...r,section:i,heading:!!(l||n)}})}function B(e,t="quote"){return{start:e?.start??0,end:e?.end??0,quote:e?.quote??"",role:e?t:"empty_document"}}var J=e=>["acceptance criteria","definition of done"].includes(e.section),M=e=>["out of scope","non-goals"].includes(e.section),U=/^(?:[-*•]\s+|\d+[.)]\s+)?(?:(?:the (?:app|system|service|team) (?:must|shall|will))\s+)?(?:add|include|implement|deliver|build|provide|enable|create|generate|support|ship|export|send|publish|allow)\b/i,N=/\b(?:as soon as possible|as needed|where possible|when feasible|if practical|if possible|reasonable|user-friendly|fast enough|performant|quickly|seamless|TBD|ASAP)\b/i;function le({prd:e,jira:t}){return de(F(e),F(t),ae())}function de(e,t,i,r=!1){let n=e.filter(o=>!o.heading&&!M(o)),s=e.filter(o=>!o.heading&&M(o)),l=t.filter(o=>!o.heading&&!M(o)),f=[];function g(o,u){let a=null,v=0;for(let $ of u){let R=i(o.quote,$.quote);R>v&&(a=$,v=R)}return a}function y(o,u,a,v,$,R){f.push({type:o,message:u,weight:O[o],prd:B(a,$),jira:B(v,R)})}for(let o of l){let u=g(o,n),a=u&&i(u.quote,o.quote)>=.5,v=g(o,s),$=v&&i(v.quote,o.quote)>=.66,R=r?Q(o)&&!n.some(S=>pe(o,S,i,.8)):U.test(o.quote)&&!a;(r?Q(o):U.test(o.quote))&&($||R&&n.length)&&y("added_deliverable",$?"Jira introduces work that the PRD lists out of scope.":"Jira introduces a deliverable with no matching PRD line.",$?v:u||e.find(S=>S.heading)||n[0],o,$?"quote":"scope_context");let z=te(o,n);z&&y("tightened_deadline","Jira requests an earlier date for the matched milestone.",z,o);let E=r&&n.find(S=>Z(S,o,i));E&&y("opposite_requirement","The PRD and Jira explicitly require and prohibit the same behavior.",E,o);let j=oe(o,n,i);j&&y("numeric_conflict","The matched numeric constraints admit no common value.",j,o),N.test(o.quote)&&!/^\s*(?:[-*•]\s+)?(?:https?:\/\/|Confluence PRD:)/i.test(o.quote)&&y("ambiguous_wording","The Jira wording leaves completion open to interpretation.",u||e[0],o,a?"quote":"scope_context")}for(let o of r?[]:n.filter(u=>N.test(u.quote))){let u=g(o,l);u&&N.test(u.quote)&&i(u.quote,o.quote)>=.5||y("ambiguous_wording","The PRD wording leaves completion open to interpretation.",o,u||t[0],"quote",u?"quote":"scope_context")}let d=l.filter(J);for(let o of r?[]:n.filter(J)){let u=g(o,d);if(u&&i(u.quote,o.quote)>=.66){Z(o,u,i)&&y("opposite_requirement","The PRD and Jira explicitly require and prohibit the same behavior.",o,u);continue}let a=u||t.find(v=>v.heading&&J(v))||g(o,l)||t[0];y("missing_criterion","No matching criterion appears in the Jira acceptance criteria section.",o,a,"quote","absence_context")}return ue(f)}function ue(e){let t=Math.min(100,e.reduce((i,r)=>i+r.weight,0));return{score:t,level:t>=60?"High":t>=25?"Medium":t?"Low":"Clear",findings:e}}var ke=/^[A-Z][A-Z0-9_]{0,39}-[1-9]\d{0,14}$/,se=6;function Z(e,t,i){let r=/\b(?:must|shall)(\s+not)?\b/i,n=r.exec(e.quote),s=r.exec(t.quote);return n&&s&&!!n[1]!=!!s[1]&&i(e.quote,t.quote)===1&&!/[0-9]/.test(e.quote+t.quote)}var Ce=/\b(?:csv|pdf|xlsx|json|xml|parquet)\b/g,ce=e=>e.toLowerCase().match(Ce)??[],I=e=>!e.heading&&!M(e)&&!/^(?:[-*•]\s+)?(?:https?:\/\/|Confluence PRD:)/i.test(e.quote),Q=e=>I(e)&&(U.test(e.quote)||["approved scope","in scope","scope","deliverables","requirements"].includes(e.section)||/\b(?:must|shall)\b/i.test(e.quote)||J(e)&&!N.test(e.quote));function pe(e,t,i,r){if(e.quote===t.quote)return!0;let n=ce(e.quote),s=ce(t.quote);return n.length&&!n.every(l=>s.includes(l))?!1:i(e.quote,t.quote)>=r}function me({prd:e,issues:t}){let i=F(e);if(!i.some(I))throw new TypeError("Enter an approved PRD with scope text.");if(!Array.isArray(t)||!t.length||t.length>se)throw new RangeError(`Provide one to ${se} Jira child issues.`);let r=new Set,n=Array.from(t,d=>{if(typeof d?.key!="string"||!ke.test(d.key))throw new TypeError("Each Jira child needs a valid issue key.");if(r.has(d.key))throw new TypeError(`Duplicate child issue ${d.key}.`);return r.add(d.key),{key:d.key,lines:F(d.jira).filter(I).map(o=>({...o,numeric:K(o)}))}}),s=ae(),f=i.filter(d=>Q(d)||I(d)&&J(d)).map(d=>{let o=n.filter(u=>u.lines.some(a=>pe(d,a,s,.66))).map(u=>u.key);return{requirement:B(d),issueKeys:o}}),g=[],y=(d,o,u,a)=>g.push({type:d,message:o,weight:O[d],sources:u,issueKeys:a});for(let d of f.filter(o=>!o.issueKeys.length))y("orphaned_requirement","No matching work was found in any child issue in this audit.",[{...d.requirement,document:"prd"}],[]);for(let d of n)for(let o of de(i,d.lines,s,!0).findings){let u=o.type==="added_deliverable"?"unauthorized_scope":o.type;y(u,o.message,[{...o.prd,document:"prd"},{...o.jira,document:d.key}],[d.key])}for(let[d,o]of n.entries())for(let u of n.slice(d+1))for(let a of o.lines){let v=u.lines.filter($=>ne(a.numeric,$.numeric,s)||Z(a,$,s));for(let $ of v)y("cross_ticket_conflict","These child issues specify mutually exclusive behavior or constraints.",[{...B(a),document:o.key},{...B($),document:u.key}],[o.key,u.key])}return{...ue(g),coverage:f,issueKeys:[...r]}}var c=e=>document.getElementById(`wb-${e}`),w=(e,t,i)=>{let r=document.createElement(e);return t!==void 0&&(r.textContent=t),i&&(r.className=i),r};function fe(e,t,i){e.replaceChildren();let r=0;for(let s of i.filter(l=>l.quote).sort((l,f)=>l.start-f.start))s.start<r||(e.append(document.createTextNode(t.slice(r,s.start)),w("mark",t.slice(s.start,s.end),s.role==="quote"?"":"wb-context-mark")),r=s.end);e.append(document.createTextNode(t.slice(r)));let n=e.querySelector("mark");n?e.scrollTop=Math.max(0,n.offsetTop-24):e.scrollTop=0}function H(e){return JSON.stringify([e.type,...e.sources.map(t=>[t.document,t.quote,t.start])])}function he({scenarios:e=[],loadEpic:t,issueKey:i,pageId:r}={}){let n,s,l,f,g,y="epic",d=0,o=!1,u=c("editor"),a=c("issue"),v=c("audit"),$=[...c("export-title").closest("section").querySelectorAll("[data-export]")];function R(){let p=n.issues[d],m=f?.sources??[];a.querySelectorAll("option").forEach((b,x)=>{b.selected=x===d}),u.value!==p.jira&&(u.value=p.jira),c("repair").hidden=!n.conflict||!p.jira.includes(n.conflict),c("prd-heading").textContent=n.prdTitle??"Approved PRD",c("jira-heading").textContent=p.title,fe(c("prd"),n.prd,m.filter(b=>b.document==="prd")),fe(c("jira"),p.jira,m.filter(b=>b.document===p.key))}function z(p,m){f=p;let b=c("evidence");b.replaceChildren();for(let x of c("findings").querySelectorAll("button"))x.setAttribute("aria-pressed",String(!!p&&x.dataset.finding===H(p)));if(p){let x=n.issues.findIndex(q=>q.key===p.issueKeys[0]);m&&x>=0&&(d=x),b.append(w("h3",L[p.type]),w("p",p.message));for(let q of p.sources){let A=q.document==="prd",_=w("div",void 0,"wb-citation"),C=A?"Confluence PRD":`Jira · ${q.document}`,P={quote:"Evidence",scope_context:"Scope context",absence_context:"Absence context",empty_document:"Empty source"}[q.role],D=w(A?"span":"button",C,"wb-citation-label");if(A||(D.type="button",D.addEventListener("click",()=>{d=n.issues.findIndex(h=>h.key===q.document),R()})),_.append(D,w("small",`${P} · [${q.start}, ${q.end})`)),q.quote){let h=w("blockquote");h.append(w("mark",q.quote,q.role==="quote"?"":"wb-context-mark")),_.append(h)}b.append(_)}}else b.append(w("p","No supported drift patterns were detected."));R()}function E(p,m,b,x){let q=w("div",void 0,"wb-stat");x&&(q.dataset.tone=x),q.append(w("strong",String(m)),w("span",b)),p.append(q)}function j({chooseTicket:p=!1,resetFinding:m=!1}={}){let b=n.issues[d],x=y==="epic";try{if(x)s=me(n);else{let h=le({prd:n.prd,jira:b.jira});s={...h,findings:h.findings.map(k=>({...k,issueKeys:[b.key],sources:[{...k.prd,document:"prd"},{...k.jira,document:b.key}]}))}}}catch(h){c("status").textContent=h.message,c("findings").replaceChildren(),c("evidence").replaceChildren(),c("metrics").replaceChildren(),c("trace").replaceChildren(),c("find-count").textContent="Audit unavailable",c("coverage").hidden=!0,l=void 0,$.forEach(k=>{k.disabled=!0});return}let q=s.level==="Clear"?"Clear":`${s.level} risk`;c("title").textContent=n.title??`${n.epicKey} scope audit`,c("context").textContent=[x?n.epicKey:b.key,n.team,n.domain].filter(Boolean).join(" / "),c("summary").textContent=x?`1 approved PRD · ${n.issues.length} Jira child issues${t?" visible to you":""}`:"1 approved PRD · 1 Jira child issue";let A=c("metrics");A.replaceChildren(),E(A,s.score,q,s.level.toLowerCase());let _={};for(let h of s.findings)_[h.type]=(_[h.type]??0)+1;x?(E(A,_.cross_ticket_conflict??0,"Cross-ticket conflicts"),E(A,_.orphaned_requirement??0,"Orphaned requirements"),E(A,_.unauthorized_scope??0,"Potential additions")):E(A,s.findings.length,"Findings");let C=[...s.findings].sort((h,k)=>k.weight-h.weight),P=!m&&f&&C.find(h=>H(h)===H(f));c("find-count").textContent=`${C.length} ${C.length===1?"finding":"findings"}`,c("findings").replaceChildren();for(let h of C){let k=w("button",void 0,"wb-finding");k.type="button",k.dataset.finding=H(h),k.append(w("strong",L[h.type]),w("small",h.issueKeys.join(" ↔ ")||"Confluence only"),w("span",`+${h.weight}`,"wb-points")),k.addEventListener("click",()=>z(h,!0)),c("findings").append(k)}z(P||C[0],p);let D=s.coverage??[];c("coverage").hidden=!x,c("coverage-title").textContent=`Requirement coverage · ${D.filter(h=>h.issueKeys.length).length}/${D.length} mapped`,c("trace").replaceChildren(...D.map(h=>{let k=w("li");return k.append(w("strong",h.requirement.quote),w("span",h.issueKeys.join(", ")||"No matching child",h.issueKeys.length?"":"wb-unmapped")),k})),l=re(s,x?n.epicKey:b.key),c("comment").hidden=!0,c("export-status").textContent="",$.forEach(h=>{h.disabled=!1}),v.hidden=!1,c("status").textContent="Audit up to date"}function S(p){n={...p,issues:p.issues.map(m=>({...m}))},d=0,f=void 0,u.closest("details").open=!1,c("coverage").open=!1,a.replaceChildren(...n.issues.map((m,b)=>{let x=w("option",`${m.key} · ${m.title}`);return x.value=String(b),x})),j({chooseTicket:!0})}function ge(p){y=p;for(let m of["epic","single"])c(m).setAttribute("aria-pressed",String(m===y));n&&j({resetFinding:!0})}for(let p of["epic","single"])c(p).addEventListener("click",()=>ge(p));a.addEventListener("change",()=>{d=Number(a.value),y==="single"?j({resetFinding:!0}):R()}),u.addEventListener("input",()=>{n.issues[d].jira=u.value,j()}),c("repair").addEventListener("click",()=>{n.issues[d].jira=u.value.replace(n.conflict,n.limit),j()}),c("reset").addEventListener("click",()=>S(g));for(let p of e){let m=w("button",p.title);m.type="button",m.setAttribute("aria-pressed","false"),m.addEventListener("click",()=>{g=p;for(let b of c("scenarios").children)b.setAttribute("aria-pressed",String(b===m));S(p)}),c("scenarios").append(m)}e.length&&(c("reset").hidden=!1,c("scenarios").hidden=!1,c("scenarios").firstElementChild.click()),t&&(c("modes").hidden=!0,c("load").hidden=!1,i&&(c("key").value=i,c("key").readOnly=!0),r&&(c("page").value=r,c("page").readOnly=!0),c("load").addEventListener("submit",async p=>{if(p.preventDefault(),!o){o=!0,v.hidden=!0,c("status").textContent="Reading Jira and Confluence…";try{let m=await t({epicKey:c("key").value,pageId:c("page").value,acceptanceField:c("field").value.trim()});if(m.error)throw new Error(m.error);S(m)}catch(m){c("status").textContent=m.message||"The Epic could not be loaded."}finally{o=!1}}}));for(let p of $)p.addEventListener("click",async()=>{if(!l)return;let m=p.dataset.export,b=l[m],x=y==="epic"?n.epicKey:n.issues[d].key,q=c("export-status");if(m==="jiraComment"){try{await navigator.clipboard.writeText(b),q.textContent="Jira comment copied."}catch{let P=c("comment");P.value=b,P.hidden=!1,P.focus(),P.select(),q.textContent="Jira comment selected. Copy it to your clipboard."}return}let A=m==="html"?"html":"md",_=URL.createObjectURL(new Blob([b],{type:m==="html"?"text/html":"text/markdown"})),C=w("a");C.href=_,C.download=`ScopeGuard-${x}.${A}`,document.body.append(C),C.click(),C.remove(),setTimeout(()=>URL.revokeObjectURL(_),1e3),q.textContent=`${m==="html"?"HTML":"Markdown"} report prepared.`})}he({scenarios:Y});})();
+</script>
+</body>
+</html>
